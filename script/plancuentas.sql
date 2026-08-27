@@ -1,0 +1,17 @@
+-- Eliminar la tabla si ya existe
+DROP TABLE IF EXISTS PLAN_CUENTAS;
+
+-- Crear la tabla
+CREATE TABLE PLAN_CUENTAS (
+    CUENTA_CONTABLE NUMERIC(10) PRIMARY KEY,
+    NOMBRE_CUENTA VARCHAR(40),
+    ESTADO CHAR(1) -- A = Activa, I = Inactiva
+);
+
+-- Insertar datos de prueba (Basado en la imagen de tu reporte)
+INSERT INTO PLAN_CUENTAS (CUENTA_CONTABLE, NOMBRE_CUENTA, ESTADO) VALUES
+(1101010001, 'CAJA GENERAL / BANCOS', 'A'),
+(4102010001, 'INGRESOS POR SERVICIOS', 'A'),
+(4103010005, 'OTROS INGRESOS', 'A'),
+(4201010002, 'GASTOS OPERATIVOS', 'A'),
+(9999999999, 'CUENTA CONGELADA', 'I'); -- Esta disparará el rechazo de cuenta inactiva

@@ -12,3 +12,9 @@ connection to server at "localhost" (127.0.0.1), port 5434 failed: Connection re
 
 [2026-08-27 21:21:46.553] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
 [2026-08-27 21:21:46.562] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 14:42:47.855] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 14:42:47.862] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 14:43:15.046] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 14:43:15.051] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 15:08:30.486] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 
+[2026-08-28 15:08:30.493] [libgixsql] [error] move_to_first_record failed: -122 - 02000: 

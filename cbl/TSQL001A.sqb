@@ -6,13 +6,13 @@
 
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-           SELECT ARCH-ACADEMICO ASSIGN TO "../docs/CARGOS_ACADEMICO.TXT"
+           SELECT ARCH-ACADEMICO
+                  ASSIGN TO "../docs/CARGOS_ACADEMICO.TXT"
                   ORGANIZATION IS LINE SEQUENTIAL.
 
-           SELECT ARCH-SERVICIOS ASSIGN TO "../docs/CARGOS_SERVICIOS.TXT"
+           SELECT ARCH-SERVICIOS
+                  ASSIGN TO "../docs/CARGOS_SERVICIOS.TXT"
                   ORGANIZATION IS LINE SEQUENTIAL.
-
-           SELECT ARCH-SORT ASSIGN TO "SORTWORK".
 
            SELECT ARCH-CONSOLIDADO
                   ASSIGN TO "../docs/MOVIMIENTOS_CONSOLIDADOS.DAT"
@@ -22,10 +22,12 @@
                   ASSIGN TO "../docs/RECHAZOS_TEMP.DAT"
                   ORGANIZATION IS LINE SEQUENTIAL.
 
-           SELECT ARCH-COBROS ASSIGN TO "../docs/COBROS_GENERADOS.DAT"
+           SELECT ARCH-COBROS
+                  ASSIGN TO "../docs/COBROS_GENERADOS.DAT"
                   ORGANIZATION IS LINE SEQUENTIAL.
 
-           SELECT ARCH-REPORTE ASSIGN TO "../docs/REPORTE_COBROS.TXT"
+           SELECT ARCH-REPORTE
+                  ASSIGN TO "../docs/REPORTE_COBROS.TXT"
                   ORGANIZATION IS LINE SEQUENTIAL.
 
        DATA DIVISION.
@@ -46,14 +48,6 @@
            05 SER-COD-ESTUDIANTE       PIC 9(10).
            05 SER-COD-CONCEPTO         PIC X(4).
            05 SER-VALOR                PIC 9(7)V99.
-
-       SD  ARCH-SORT.
-       01  REG-SORT-WORK.
-           05 SRT-FECHA-CARGO          PIC 9(8).
-           05 SRT-ID-MOVIMIENTO        PIC 9(10).
-           05 SRT-COD-ESTUDIANTE       PIC 9(10).
-           05 SRT-COD-CONCEPTO         PIC X(4).
-           05 SRT-VALOR                PIC 9(7)V99.
 
        FD  ARCH-CONSOLIDADO.
        01  REG-CONSOLIDADO-IN.
@@ -125,14 +119,14 @@
        01  WS-EOF-CURSOR               PIC X(2) VALUE "NO".
        01  WS-REG-VALIDO               PIC X(2) VALUE "SI".
        01  WS-CONCEPTO-HALLADO         PIC X(2) VALUE "NO".
+       01  WS-ARCHIVOS-ABIERTOS        PIC X(2) VALUE "NO".
 
        01  WS-MOTIVO-ACTUAL            PIC X(35) VALUE SPACES.
        01  WS-TEMP-CENTRO-COSTO        PIC 9(8) VALUE ZEROS.
        01  WS-TEMP-TIPO-COBRO          PIC X(1) VALUE SPACE.
        01  WS-TEMP-ESTADO-CONC         PIC X(1) VALUE SPACE.
-       01  WS-TEMP-DESC-CONC           PIC X(30) VALUE SPACES.
-       01  WS-LIMITE-50-MATRICULA      PIC 9(7)V99 VALUE ZEROS.
-       01  WS-DIAS-CALCULADOS          PIC S9(8) VALUE ZEROS.
+       01  WS-LIMITE-MATRICULA         PIC 9(7)V99 VALUE ZEROS.
+       01  WS-DIAS-ANTIGUEDAD          PIC S9(8) VALUE ZEROS.
 
        01  WS-TOT-ACA-LEIDOS           PIC 9(6) VALUE ZEROS.
        01  WS-TOT-SER-LEIDOS           PIC 9(6) VALUE ZEROS.
@@ -151,6 +145,26 @@
        01  WS-RECH-7-CONC-INACTIVO     PIC 9(6) VALUE ZEROS.
        01  WS-RECH-8-VALOR-INVALIDO    PIC 9(6) VALUE ZEROS.
        01  WS-RECH-9-LIMITE-EXCEDIDO   PIC 9(6) VALUE ZEROS.
+
+       01  WS-TABLA-MOVIMIENTOS.
+           05 WS-TOTAL-MOVIMIENTOS     PIC 9(4) VALUE ZEROS.
+           05 WS-REG-MOV               OCCURS 500 TIMES
+              INDEXED BY IDX-MOV.
+              10 MOV-FECHA-CARGO       PIC 9(8).
+              10 MOV-ID-MOVIMIENTO     PIC 9(10).
+              10 MOV-COD-ESTUDIANTE    PIC 9(10).
+              10 MOV-COD-CONCEPTO      PIC X(4).
+              10 MOV-VALOR             PIC 9(7)V99.
+
+       01  WS-SORT-VARS.
+           05 I                        PIC 9(4) VALUE ZEROS.
+           05 J                        PIC 9(4) VALUE ZEROS.
+           05 WS-TEMP-MOV.
+              10 T-FECHA-CARGO         PIC 9(8).
+              10 T-ID-MOVIMIENTO       PIC 9(10).
+              10 T-COD-ESTUDIANTE      PIC 9(10).
+              10 T-COD-CONCEPTO        PIC X(4).
+              10 T-VALOR               PIC 9(7)V99.
 
            EXEC SQL
               DECLARE CUR_CONCEPTOS CURSOR FOR
@@ -187,11 +201,8 @@
            DISPLAY "INGRESE FECHA DE PROCESO (AAAAMMDD): ".
            ACCEPT WS-FECHA-PROCESO.
 
-           IF WS-FECHA-PROCESO = ZEROS OR WS-FECHA-PROCESO = SPACES
-              MOVE 20260605 TO WS-FECHA-PROCESO
-           END-IF.
-
-           STRING WS-FECHA-PROCESO(7:2) "/" WS-FECHA-PROCESO(5:2) "/"
+           STRING WS-FECHA-PROCESO(7:2) "/"
+                  WS-FECHA-PROCESO(5:2) "/"
                   WS-FECHA-PROCESO(1:4)
                   DELIMITED BY SIZE INTO WS-FECHA-PROC-DISP.
 
@@ -199,161 +210,82 @@
            ACCEPT DBUSR   FROM ENVIRONMENT 'DB1USER'.
            ACCEPT DBPWD   FROM ENVIRONMENT 'DB1PASS'.
 
-           IF DATASRC NOT = SPACES
-              EXEC SQL
-                 CONNECT TO :DATASRC USER :DBUSR USING :DBPWD
-              END-EXEC
+           EXEC SQL
+              CONNECT TO :DATASRC USER :DBUSR USING :DBPWD
+           END-EXEC.
+
+           IF SQLCODE NOT = 0
+              DISPLAY "ERROR CONEXION BD: " SQLCODE
+              PERFORM 800-FINALIZACION
+              STOP RUN
            END-IF.
 
       * 200-CARGAR-CONCEPTOS
        200-CARGAR-CONCEPTOS.
-           INITIALIZE WS-TABLA-CONCEPTOS-MEM.
+           MOVE ALL HIGH-VALUES TO WS-TABLA-CONCEPTOS-MEM.
            MOVE 0 TO WS-TOTAL-CONCEPTOS-MEM.
            MOVE "NO" TO WS-EOF-CURSOR.
+
+           EXEC SQL
+              BEGIN WORK
+           END-EXEC.
 
            EXEC SQL
               OPEN CUR_CONCEPTOS
            END-EXEC.
 
-           IF SQLCODE = 0
-              PERFORM UNTIL WS-EOF-CURSOR = "SI"
-                             OR WS-TOTAL-CONCEPTOS-MEM >= 50
-                 EXEC SQL
-                    FETCH CUR_CONCEPTOS
-                     INTO :CON-CODIGO-CONCEPTO,
-                          :CON-DESCRIPCION,
-                          :CON-CENTRO-COSTO,
-                          :CON-TIPO-COBRO,
-                          :CON-ESTADO
-                 END-EXEC
-                 IF SQLCODE = 0
-                    ADD 1 TO WS-TOTAL-CONCEPTOS-MEM
-                    MOVE WS-TOTAL-CONCEPTOS-MEM TO IDX-CONC
-                    MOVE CON-CODIGO-CONCEPTO
-                         TO TBL-COD-CONCEPTO(IDX-CONC)
-                    MOVE CON-DESCRIPCION
-                         TO TBL-DESC-CONCEPTO(IDX-CONC)
-                    MOVE CON-CENTRO-COSTO
-                         TO TBL-CENTRO-COSTO(IDX-CONC)
-                    MOVE CON-TIPO-COBRO
-                         TO TBL-TIPO-COBRO(IDX-CONC)
-                    MOVE CON-ESTADO
-                         TO TBL-ESTADO-CONCEPTO(IDX-CONC)
-                 ELSE
-                    MOVE "SI" TO WS-EOF-CURSOR
-                 END-IF
-              END-PERFORM
-              EXEC SQL
-                 CLOSE CUR_CONCEPTOS
-              END-EXEC
-           ELSE
-              PERFORM 250-CARGA-ESTATICA-CONCEPTOS
+           IF SQLCODE NOT = 0
+              DISPLAY "ERROR AL ABRIR CURSOR. SQLCODE: " SQLCODE
+              PERFORM 800-FINALIZACION
+              STOP RUN
            END-IF.
 
-      * 250-CARGA-ESTATICA-CONCEPTOS
-       250-CARGA-ESTATICA-CONCEPTOS.
-           MOVE 12 TO WS-TOTAL-CONCEPTOS-MEM.
-           
-           MOVE 1 TO IDX-CONC.
-           MOVE "BIB1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "REPOSICION BIBLIOTECA" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10010001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
+           PERFORM UNTIL WS-EOF-CURSOR = "SI"
+                          OR WS-TOTAL-CONCEPTOS-MEM >= 50
+              EXEC SQL
+                 FETCH CUR_CONCEPTOS
+                  INTO :CON-CODIGO-CONCEPTO,
+                       :CON-DESCRIPCION,
+                       :CON-CENTRO-COSTO,
+                       :CON-TIPO-COBRO,
+                       :CON-ESTADO
+              END-EXEC
+              IF SQLCODE = 0
+                 ADD 1 TO WS-TOTAL-CONCEPTOS-MEM
+                 MOVE WS-TOTAL-CONCEPTOS-MEM TO IDX-CONC
+                 MOVE CON-CODIGO-CONCEPTO
+                      TO TBL-COD-CONCEPTO(IDX-CONC)
+                 MOVE CON-DESCRIPCION
+                      TO TBL-DESC-CONCEPTO(IDX-CONC)
+                 MOVE CON-CENTRO-COSTO
+                      TO TBL-CENTRO-COSTO(IDX-CONC)
+                 MOVE CON-TIPO-COBRO
+                      TO TBL-TIPO-COBRO(IDX-CONC)
+                 MOVE CON-ESTADO
+                      TO TBL-ESTADO-CONCEPTO(IDX-CONC)
+              ELSE
+                 MOVE "SI" TO WS-EOF-CURSOR
+              END-IF
+           END-PERFORM.
 
-           MOVE 2 TO IDX-CONC.
-           MOVE "CAR1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "CARNETIZACION DUPLICADO" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10010002 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
+           EXEC SQL
+              CLOSE CUR_CONCEPTOS
+           END-EXEC.
 
-           MOVE 3 TO IDX-CONC.
-           MOVE "CER1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "CERTIFICADO DE ESTUDIOS" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10010003 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 4 TO IDX-CONC.
-           MOVE "DEP1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "DERECHO DE GRADO" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10020001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 5 TO IDX-CONC.
-           MOVE "EXA1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "EXAMEN DE REPOSICION" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10030001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 6 TO IDX-CONC.
-           MOVE "LAB1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "USO LABORATORIO ESPEC." TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10040001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "V" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 7 TO IDX-CONC.
-           MOVE "LAB2" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "REACTIVOS LABORATORIO" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10040002 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "V" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 8 TO IDX-CONC.
-           MOVE "MAT1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "MATRICULA CURSO ADIC." TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10050001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "V" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 9 TO IDX-CONC.
-           MOVE "MAT2" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "MATRICULA VACACIONAL" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10050001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "V" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 10 TO IDX-CONC.
-           MOVE "OBS1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "CONCEPTO DESCONTINUADO" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10090001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "I" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 11 TO IDX-CONC.
-           MOVE "OLD2" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "PROGRAMA EXTINTO" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10090002 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "V" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "I" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
-
-           MOVE 12 TO IDX-CONC.
-           MOVE "SEG1" TO TBL-COD-CONCEPTO(IDX-CONC).
-           MOVE "SEGURO ESTUDIANTIL" TO TBL-DESC-CONCEPTO(IDX-CONC).
-           MOVE 10060001 TO TBL-CENTRO-COSTO(IDX-CONC).
-           MOVE "F" TO TBL-TIPO-COBRO(IDX-CONC).
-           MOVE "A" TO TBL-ESTADO-CONCEPTO(IDX-CONC).
+           EXEC SQL
+              COMMIT WORK
+           END-EXEC.
 
       * 300-CONSOLIDAR-ARCHIVOS
        300-CONSOLIDAR-ARCHIVOS.
-           SORT ARCH-SORT
-                ON ASCENDING KEY SRT-COD-ESTUDIANTE
-                   ASCENDING KEY SRT-COD-CONCEPTO
-                   ASCENDING KEY SRT-FECHA-CARGO
-                INPUT PROCEDURE IS 310-LEER-FUENTES
-                GIVING ARCH-CONSOLIDADO.
+           MOVE 0 TO WS-TOTAL-MOVIMIENTOS.
+           PERFORM 310-LEER-ACADEMICO.
+           PERFORM 320-LEER-SERVICIOS.
+           PERFORM 330-ORDENAR-MOVIMIENTOS.
+           PERFORM 340-ESCRIBIR-CONSOLIDADOS.
 
-      * 310-LEER-FUENTES
-       310-LEER-FUENTES.
-           PERFORM 320-LEER-ACADEMICO.
-           PERFORM 330-LEER-SERVICIOS.
-
-      * 320-LEER-ACADEMICO
-       320-LEER-ACADEMICO.
+      * 310-LEER-ACADEMICO
+       310-LEER-ACADEMICO.
            OPEN INPUT ARCH-ACADEMICO.
            MOVE "NO" TO WS-EOF-ACADEMICO.
            PERFORM UNTIL WS-EOF-ACADEMICO = "SI"
@@ -362,18 +294,24 @@
                     MOVE "SI" TO WS-EOF-ACADEMICO
                  NOT AT END
                     ADD 1 TO WS-TOT-ACA-LEIDOS
-                    MOVE ACA-FECHA-CARGO    TO SRT-FECHA-CARGO
-                    MOVE ACA-ID-MOVIMIENTO  TO SRT-ID-MOVIMIENTO
-                    MOVE ACA-COD-ESTUDIANTE TO SRT-COD-ESTUDIANTE
-                    MOVE ACA-COD-CONCEPTO   TO SRT-COD-CONCEPTO
-                    MOVE ACA-VALOR          TO SRT-VALOR
-                    RELEASE REG-SORT-WORK
+                    ADD 1 TO WS-TOTAL-MOVIMIENTOS
+                    MOVE WS-TOTAL-MOVIMIENTOS TO IDX-MOV
+                    MOVE ACA-FECHA-CARGO
+                         TO MOV-FECHA-CARGO(IDX-MOV)
+                    MOVE ACA-ID-MOVIMIENTO
+                         TO MOV-ID-MOVIMIENTO(IDX-MOV)
+                    MOVE ACA-COD-ESTUDIANTE
+                         TO MOV-COD-ESTUDIANTE(IDX-MOV)
+                    MOVE ACA-COD-CONCEPTO
+                         TO MOV-COD-CONCEPTO(IDX-MOV)
+                    MOVE ACA-VALOR
+                         TO MOV-VALOR(IDX-MOV)
               END-READ
            END-PERFORM.
            CLOSE ARCH-ACADEMICO.
 
-      * 330-LEER-SERVICIOS
-       330-LEER-SERVICIOS.
+      * 320-LEER-SERVICIOS
+       320-LEER-SERVICIOS.
            OPEN INPUT ARCH-SERVICIOS.
            MOVE "NO" TO WS-EOF-SERVICIOS.
            PERFORM UNTIL WS-EOF-SERVICIOS = "SI"
@@ -382,15 +320,53 @@
                     MOVE "SI" TO WS-EOF-SERVICIOS
                  NOT AT END
                     ADD 1 TO WS-TOT-SER-LEIDOS
-                    MOVE SER-FECHA-CARGO    TO SRT-FECHA-CARGO
-                    MOVE SER-ID-MOVIMIENTO  TO SRT-ID-MOVIMIENTO
-                    MOVE SER-COD-ESTUDIANTE TO SRT-COD-ESTUDIANTE
-                    MOVE SER-COD-CONCEPTO   TO SRT-COD-CONCEPTO
-                    MOVE SER-VALOR          TO SRT-VALOR
-                    RELEASE REG-SORT-WORK
+                    ADD 1 TO WS-TOTAL-MOVIMIENTOS
+                    MOVE WS-TOTAL-MOVIMIENTOS TO IDX-MOV
+                    MOVE SER-FECHA-CARGO
+                         TO MOV-FECHA-CARGO(IDX-MOV)
+                    MOVE SER-ID-MOVIMIENTO
+                         TO MOV-ID-MOVIMIENTO(IDX-MOV)
+                    MOVE SER-COD-ESTUDIANTE
+                         TO MOV-COD-ESTUDIANTE(IDX-MOV)
+                    MOVE SER-COD-CONCEPTO
+                         TO MOV-COD-CONCEPTO(IDX-MOV)
+                    MOVE SER-VALOR
+                         TO MOV-VALOR(IDX-MOV)
               END-READ
            END-PERFORM.
            CLOSE ARCH-SERVICIOS.
+
+      * 330-ORDENAR-MOVIMIENTOS
+       330-ORDENAR-MOVIMIENTOS.
+           PERFORM VARYING I FROM 1 BY 1
+                   UNTIL I >= WS-TOTAL-MOVIMIENTOS
+              PERFORM VARYING J FROM I BY 1
+                      UNTIL J > WS-TOTAL-MOVIMIENTOS
+                 IF MOV-COD-ESTUDIANTE(I) > MOV-COD-ESTUDIANTE(J)
+                    OR (MOV-COD-ESTUDIANTE(I) = MOV-COD-ESTUDIANTE(J)
+                        AND MOV-COD-CONCEPTO(I) > MOV-COD-CONCEPTO(J))
+                    OR (MOV-COD-ESTUDIANTE(I) = MOV-COD-ESTUDIANTE(J)
+                        AND MOV-COD-CONCEPTO(I) = MOV-COD-CONCEPTO(J)
+                        AND MOV-FECHA-CARGO(I) > MOV-FECHA-CARGO(J))
+                    MOVE WS-REG-MOV(I) TO WS-TEMP-MOV
+                    MOVE WS-REG-MOV(J) TO WS-REG-MOV(I)
+                    MOVE WS-TEMP-MOV   TO WS-REG-MOV(J)
+                 END-IF
+              END-PERFORM
+           END-PERFORM.
+
+      * 340-ESCRIBIR-CONSOLIDADOS
+       340-ESCRIBIR-CONSOLIDADOS.
+           OPEN OUTPUT ARCH-CONSOLIDADO.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOTAL-MOVIMIENTOS
+              MOVE MOV-FECHA-CARGO(I)    TO CON-FECHA-CARGO
+              MOVE MOV-ID-MOVIMIENTO(I)  TO CON-ID-MOVIMIENTO
+              MOVE MOV-COD-ESTUDIANTE(I) TO CON-COD-ESTUDIANTE
+              MOVE MOV-COD-CONCEPTO(I)   TO CON-COD-CONCEPTO
+              MOVE MOV-VALOR(I)          TO CON-VALOR
+              WRITE REG-CONSOLIDADO-IN
+           END-PERFORM.
+           CLOSE ARCH-CONSOLIDADO.
 
       * 400-ABRIR-ARCHIVOS
        400-ABRIR-ARCHIVOS.
@@ -398,6 +374,7 @@
            OPEN OUTPUT ARCH-COBROS.
            OPEN OUTPUT ARCH-RECHAZOS-TMP.
            OPEN OUTPUT ARCH-REPORTE.
+           MOVE "SI" TO WS-ARCHIVOS-ABIERTOS.
 
            MOVE WS-FECHA-SYS-DISP  TO REP-GEN-FECHA.
            MOVE WS-HORA-SYS-DISP   TO REP-GEN-HORA.
@@ -441,16 +418,30 @@
       * REGLA 1
            IF CON-FECHA-CARGO NOT = WS-FECHA-PROCESO
               MOVE "NO" TO WS-REG-VALIDO
-              MOVE "FECHA NO CORRESPONDE AL PROCESO" TO WS-MOTIVO-ACTUAL
+              MOVE "FECHA NO CORRESPONDE AL PROCESO"
+                   TO WS-MOTIVO-ACTUAL
               ADD 1 TO WS-RECH-1-FECHA
            END-IF.
 
       * REGLA 2
            IF WS-REG-VALIDO = "SI"
-              PERFORM 521-CONSULTAR-ESTUDIANTE
-              IF EST-CODIGO-ESTUDIANTE = ZEROS
+              INITIALIZE DC-ESTUDIANTES
+              EXEC SQL
+                 SELECT CODIGO_ESTUDIANTE, NOMBRE, FACULTAD, ESTADO,
+                        FECHA_INGRESO, VALOR_MATRICULA
+                   INTO :EST-CODIGO-ESTUDIANTE,
+                        :EST-NOMBRE,
+                        :EST-FACULTAD,
+                        :EST-ESTADO,
+                        :EST-FECHA-INGRESO,
+                        :EST-VALOR-MATRICULA
+                   FROM ESTUDIANTES
+                  WHERE CODIGO_ESTUDIANTE = :CON-COD-ESTUDIANTE
+              END-EXEC
+              IF SQLCODE = 100 OR SQLCODE NOT = 0
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ESTUDIANTE NO ENCONTRADO" TO WS-MOTIVO-ACTUAL
+                 MOVE "ESTUDIANTE NO ENCONTRADO"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-2-EST-NO-EXISTE
               END-IF
            END-IF.
@@ -459,27 +450,38 @@
            IF WS-REG-VALIDO = "SI"
               IF EST-ESTADO NOT = "A"
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ESTUDIANTE NO ACTIVO" TO WS-MOTIVO-ACTUAL
+                 MOVE "ESTUDIANTE NO ACTIVO"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-3-EST-NO-ACTIVO
               END-IF
            END-IF.
 
       * REGLA 4
            IF WS-REG-VALIDO = "SI"
-              COMPUTE WS-DIAS-CALCULADOS =
+              COMPUTE WS-DIAS-ANTIGUEDAD =
                  FUNCTION INTEGER-OF-DATE(WS-FECHA-PROCESO) -
                  FUNCTION INTEGER-OF-DATE(EST-FECHA-INGRESO)
-              IF WS-DIAS-CALCULADOS < 180
+              IF WS-DIAS-ANTIGUEDAD < 180
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ANTIGUEDAD INSUFICIENTE" TO WS-MOTIVO-ACTUAL
+                 MOVE "ANTIGUEDAD INSUFICIENTE"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-4-ANTIGUEDAD
               END-IF
            END-IF.
 
       * REGLA 5
            IF WS-REG-VALIDO = "SI"
-              PERFORM 522-CONSULTAR-FACULTAD
-              IF FAC-ESTADO NOT = "A"
+              INITIALIZE DC-FACULTADES
+              EXEC SQL
+                 SELECT CODIGO, NOMBRE, ESTADO
+                   INTO :FAC-CODIGO,
+                        :FAC-NOMBRE,
+                        :FAC-ESTADO
+                   FROM FACULTADES
+                  WHERE CODIGO = :EST-FACULTAD
+              END-EXEC
+              IF SQLCODE = 100 OR SQLCODE NOT = 0
+                 OR FAC-ESTADO NOT = "A"
                  MOVE "NO" TO WS-REG-VALIDO
                  MOVE "FACULTAD INACTIVA O INEXISTENTE"
                       TO WS-MOTIVO-ACTUAL
@@ -501,12 +503,11 @@
                          TO WS-TEMP-TIPO-COBRO
                     MOVE TBL-ESTADO-CONCEPTO(IDX-CONC)
                          TO WS-TEMP-ESTADO-CONC
-                    MOVE TBL-DESC-CONCEPTO(IDX-CONC)
-                         TO WS-TEMP-DESC-CONC
               END-SEARCH
               IF WS-CONCEPTO-HALLADO = "NO"
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "CONCEPTO NO ENCONTRADO" TO WS-MOTIVO-ACTUAL
+                 MOVE "CONCEPTO NO ENCONTRADO"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-6-CONC-NO-EXISTE
               END-IF
            END-IF.
@@ -515,7 +516,8 @@
            IF WS-REG-VALIDO = "SI"
               IF WS-TEMP-ESTADO-CONC NOT = "A"
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "CONCEPTO INACTIVO" TO WS-MOTIVO-ACTUAL
+                 MOVE "CONCEPTO INACTIVO"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-7-CONC-INACTIVO
               END-IF
            END-IF.
@@ -524,166 +526,23 @@
            IF WS-REG-VALIDO = "SI"
               IF CON-VALOR <= 0
                  MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "VALOR INVALIDO" TO WS-MOTIVO-ACTUAL
+                 MOVE "VALOR INVALIDO"
+                      TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-8-VALOR-INVALIDO
               END-IF
            END-IF.
 
       * REGLA 9
            IF WS-REG-VALIDO = "SI"
-              COMPUTE WS-LIMITE-50-MATRICULA =
+              COMPUTE WS-LIMITE-MATRICULA =
                  EST-VALOR-MATRICULA * 0.50
-              IF CON-VALOR > WS-LIMITE-50-MATRICULA
+              IF CON-VALOR > WS-LIMITE-MATRICULA
                  MOVE "NO" TO WS-REG-VALIDO
                  MOVE "VALOR SUPERA LIMITE PERMITIDO"
                       TO WS-MOTIVO-ACTUAL
                  ADD 1 TO WS-RECH-9-LIMITE-EXCEDIDO
               END-IF
            END-IF.
-
-      * 521-CONSULTAR-ESTUDIANTE
-       521-CONSULTAR-ESTUDIANTE.
-           INITIALIZE DC-ESTUDIANTES.
-           EXEC SQL
-              SELECT CODIGO_ESTUDIANTE, NOMBRE, FACULTAD, ESTADO,
-                     FECHA_INGRESO, VALOR_MATRICULA
-                INTO :EST-CODIGO-ESTUDIANTE,
-                     :EST-NOMBRE,
-                     :EST-FACULTAD,
-                     :EST-ESTADO,
-                     :EST-FECHA-INGRESO,
-                     :EST-VALOR-MATRICULA
-                FROM ESTUDIANTES
-               WHERE CODIGO_ESTUDIANTE = :CON-COD-ESTUDIANTE
-           END-EXEC.
-
-           IF SQLCODE NOT = 0
-              PERFORM 523-MOCK-ESTUDIANTES
-           END-IF.
-
-      * 522-CONSULTAR-FACULTAD
-       522-CONSULTAR-FACULTAD.
-           INITIALIZE DC-FACULTADES.
-           EXEC SQL
-              SELECT CODIGO, NOMBRE, ESTADO
-                INTO :FAC-CODIGO,
-                     :FAC-NOMBRE,
-                     :FAC-ESTADO
-                FROM FACULTADES
-               WHERE CODIGO = :EST-FACULTAD
-           END-EXEC.
-
-           IF SQLCODE NOT = 0
-              PERFORM 524-MOCK-FACULTADES
-           END-IF.
-
-      * 523-MOCK-ESTUDIANTES
-       523-MOCK-ESTUDIANTES.
-           EVALUATE CON-COD-ESTUDIANTE
-              WHEN 1000000001
-                 MOVE 1000000001 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "CARLOS ANDRES MENDOZA RIOS" TO EST-NOMBRE
-                 MOVE "ING01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20250115 TO EST-FECHA-INGRESO
-                 MOVE 1200000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000002
-                 MOVE 1000000002 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "VALENTINA SOFIA GOMEZ CASTRO" TO EST-NOMBRE
-                 MOVE "MED01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20240810 TO EST-FECHA-INGRESO
-                 MOVE 2500000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000003
-                 MOVE 1000000003 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "SANTIAGO ALEJANDRO RAMIREZ MORA" TO EST-NOMBRE
-                 MOVE "ECO01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20250201 TO EST-FECHA-INGRESO
-                 MOVE 1500000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000004
-                 MOVE 1000000004 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "MARIANA LUCIA HERRERA PAEZ" TO EST-NOMBRE
-                 MOVE "DER01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20230720 TO EST-FECHA-INGRESO
-                 MOVE 1800000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000005
-                 MOVE 1000000005 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "JUAN PABLO VELEZ JARAMILLO" TO EST-NOMBRE
-                 MOVE "HUM01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20240110 TO EST-FECHA-INGRESO
-                 MOVE 1100000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000006
-                 MOVE 1000000006 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "ANDREA PAOLA DUQUE ROJAS" TO EST-NOMBRE
-                 MOVE "ING01" TO EST-FACULTAD
-                 MOVE "S" TO EST-ESTADO
-                 MOVE 20240115 TO EST-FECHA-INGRESO
-                 MOVE 1200000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000007
-                 MOVE 1000000007 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "CAMILO ESTEBAN ORTIZ SILVA" TO EST-NOMBRE
-                 MOVE "ECO01" TO EST-FACULTAD
-                 MOVE "R" TO EST-ESTADO
-                 MOVE 20230201 TO EST-FECHA-INGRESO
-                 MOVE 1400000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000008
-                 MOVE 1000000008 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "GABRIEL EDUARDO LOPEZ MARIN" TO EST-NOMBRE
-                 MOVE "ING01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20260401 TO EST-FECHA-INGRESO
-                 MOVE 1300000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000009
-                 MOVE 1000000009 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "LAURA CRISTINA RIVERA SALAZAR" TO EST-NOMBRE
-                 MOVE "ART99" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20240810 TO EST-FECHA-INGRESO
-                 MOVE 1600000.00 TO EST-VALOR-MATRICULA
-              WHEN 1000000010
-                 MOVE 1000000010 TO EST-CODIGO-ESTUDIANTE
-                 MOVE "DIEGO FERNANDO TORRES VARGAS" TO EST-NOMBRE
-                 MOVE "DER01" TO EST-FACULTAD
-                 MOVE "A" TO EST-ESTADO
-                 MOVE 20240115 TO EST-FECHA-INGRESO
-                 MOVE 300000.00 TO EST-VALOR-MATRICULA
-              WHEN OTHER
-                 MOVE 0 TO EST-CODIGO-ESTUDIANTE
-           END-EVALUATE.
-
-      * 524-MOCK-FACULTADES
-       524-MOCK-FACULTADES.
-           EVALUATE EST-FACULTAD
-              WHEN "ING01"
-                 MOVE "ING01" TO FAC-CODIGO
-                 MOVE "FACULTAD DE INGENIERIA" TO FAC-NOMBRE
-                 MOVE "A" TO FAC-ESTADO
-              WHEN "MED01"
-                 MOVE "MED01" TO FAC-CODIGO
-                 MOVE "FACULTAD DE MEDICINA" TO FAC-NOMBRE
-                 MOVE "A" TO FAC-ESTADO
-              WHEN "ECO01"
-                 MOVE "ECO01" TO FAC-CODIGO
-                 MOVE "FACULTAD DE ECONOMIA" TO FAC-NOMBRE
-                 MOVE "A" TO FAC-ESTADO
-              WHEN "DER01"
-                 MOVE "DER01" TO FAC-CODIGO
-                 MOVE "FACULTAD DE DERECHO" TO FAC-NOMBRE
-                 MOVE "A" TO FAC-ESTADO
-              WHEN "HUM01"
-                 MOVE "HUM01" TO FAC-CODIGO
-                 MOVE "FACULTAD DE HUMANIDADES" TO FAC-NOMBRE
-                 MOVE "A" TO FAC-ESTADO
-              WHEN "ART99"
-                 MOVE "ART99" TO FAC-CODIGO
-                 MOVE "FACULTAD EN LIQUIDACION" TO FAC-NOMBRE
-                 MOVE "I" TO FAC-ESTADO
-              WHEN OTHER
-                 MOVE "I" TO FAC-ESTADO
-           END-EVALUATE.
 
       * 530-GENERAR-COBRO
        530-GENERAR-COBRO.
@@ -862,14 +721,14 @@
 
       * 800-FINALIZACION
        800-FINALIZACION.
-           CLOSE ARCH-CONSOLIDADO.
-           CLOSE ARCH-COBROS.
-           CLOSE ARCH-REPORTE.
-
-           IF DATASRC NOT = SPACES
-              EXEC SQL
-                 DISCONNECT ALL
-              END-EXEC
+           IF WS-ARCHIVOS-ABIERTOS = "SI"
+              CLOSE ARCH-CONSOLIDADO
+              CLOSE ARCH-COBROS
+              CLOSE ARCH-REPORTE
            END-IF.
+
+           EXEC SQL
+              DISCONNECT ALL
+           END-EXEC.
 
            DISPLAY "PROCESO FINALIZADO CON EXITO.".

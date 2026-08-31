@@ -1,0 +1,54 @@
+                                   UNIVERSIDAD INTERNACIONAL - CONTROL DE COBROS                                   
+FECHA DE EJECUCION  : 05/06/2026  23:30:00                    FECHA PROCESO ACADEMICO: 05/06/2026
+========================================================================================================================
+>>> SECCION 1: COBROS GENERADOS EXITOSAMENTE
+------------------------------------------------------------------------------------------------------------------------
+F. COBRO  COD. ESTUD  FAC.   CONC  C. COSTO  TIPO  VALOR CARGO    IDENTIFICADOR UNICO           
+------------------------------------------------------------------------------------------------------------------------
+20260605  1000000001  ING01  CER1  10010003  F           450.00   COB-20260605-00000001-00000201
+20260605  1000000001  ING01  MAT1  10050001  V         3,500.00   COB-20260605-00000001-00000101
+20260605  1000000002  MED01  LAB1  10040001  V         5,000.00   COB-20260605-00000002-00000102
+20260605  1000000003  ECO01  EXA1  10030001  F         1,200.00   COB-20260605-00000003-00000103
+20260605  1000000004  DER01  BIB1  10010001  F           350.00   COB-20260605-00000004-00000202
+20260605  1000000005  HUM01  SEG1  10060001  F         1,500.00   COB-20260605-00000005-00000203
+
+========================================================================================================================
+>>> SECCION 2: REGISTROS DE CARGOS RECHAZADOS
+------------------------------------------------------------------------------------------------------------------------
+ID MOV      F. CARGO  COD. ESTUD  CONC  VALOR CARGO    MOTIVO DEL RECHAZO                  
+------------------------------------------------------------------------------------------------------------------------
+0000000104  20260604  1000000001  MAT1        2,000.00   FECHA NO CORRESPONDE AL PROCESO    
+0000000204  20260605  1000000002  XXXX          500.00   CONCEPTO NO ENCONTRADO             
+0000000205  20260605  1000000003  OBS1          800.00   CONCEPTO INACTIVO                  
+0000000206  20260605  1000000004  CAR1            0.00   VALOR INVALIDO                     
+0000000106  20260605  1000000006  MAT1        2,500.00   ESTUDIANTE NO ACTIVO               
+0000000208  20260605  1000000007  CAR1          300.00   ESTUDIANTE NO ACTIVO               
+0000000107  20260605  1000000008  LAB1        1,800.00   ANTIGUEDAD INSUFICIENTE            
+0000000108  20260605  1000000009  MAT1        3,000.00   FACULTAD INACTIVA O INEXISTENTE    
+0000000207  20260605  1000000010  MAT1      200,000.00   VALOR SUPERA LIMITE PERMITIDO      
+0000000105  20260605  9999999999  MAT1        3,000.00   ESTUDIANTE NO ENCONTRADO           
+
+========================================================================================================================
+>>> SECCION 3: RESUMEN Y ESTADISTICAS DEL PROCESO
+------------------------------------------------------------------------------------------------------------------------
+TOTAL REGISTROS LEIDOS PLATAFORMA ACADEMICA   :       8
+TOTAL REGISTROS LEIDOS SERVICIOS ESTUDIANTILES:       8
+TOTAL REGISTROS MOVIMIENTOS CONSOLIDADOS      :      16
+------------------------------------------------------------------------------------------------------------------------
+TOTAL COBROS GENERADOS EXITOSAMENTE           :       6
+TOTAL REGISTROS DE CARGO RECHAZADOS           :      10
+------------------------------------------------------------------------------------------------------------------------
+MONTO TOTAL DE COBROS GENERADOS               : $    12,000.00
+MONTO TOTAL DE CARGOS RECHAZADOS              : $   213,900.00
+------------------------------------------------------------------------------------------------------------------------
+DESGLOSE POR MOTIVO DE RECHAZO:
+  - 1. FECHA NO CORRESPONDE AL PROCESO        :       1
+  - 2. ESTUDIANTE NO ENCONTRADO               :       1
+  - 3. ESTUDIANTE NO ACTIVO                   :       2
+  - 4. ANTIGUEDAD INSUFICIENTE (< 180 DIAS)   :       1
+  - 5. FACULTAD INACTIVA O INEXISTENTE        :       1
+  - 6. CONCEPTO NO ENCONTRADO EN PARAMETRIA   :       1
+  - 7. CONCEPTO INACTIVO                      :       1
+  - 8. VALOR INVALIDO (<= 0)                  :       1
+  - 9. VALOR SUPERA LIMITE (50% MATRICULA)    :       1
+========================================================================================================================

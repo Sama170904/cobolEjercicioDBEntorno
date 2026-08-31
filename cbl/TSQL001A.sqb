@@ -288,22 +288,25 @@
                        :CON-TIPO-COBRO,
                        :CON-ESTADO
               END-EXEC
-              IF SQLCODE = 0
-                 ADD 1 TO WS-TOTAL-CONCEPTOS-MEM
-                 MOVE WS-TOTAL-CONCEPTOS-MEM TO IDX-CONC
-                 MOVE CON-CODIGO-CONCEPTO
-                      TO TBL-COD-CONCEPTO(IDX-CONC)
-                 MOVE CON-DESCRIPCION
-                      TO TBL-DESC-CONCEPTO(IDX-CONC)
-                 MOVE CON-CENTRO-COSTO
-                      TO TBL-CENTRO-COSTO(IDX-CONC)
-                 MOVE CON-TIPO-COBRO
-                      TO TBL-TIPO-COBRO(IDX-CONC)
-                 MOVE CON-ESTADO
-                      TO TBL-ESTADO-CONCEPTO(IDX-CONC)
-              ELSE
-                 MOVE "SI" TO WS-EOF-CURSOR
-              END-IF
+                    EVALUATE SQLCODE
+                 WHEN 0
+                    ADD 1 TO WS-TOTAL-CONCEPTOS-MEM
+                    MOVE WS-TOTAL-CONCEPTOS-MEM TO IDX-CONC
+                    MOVE CON-CODIGO-CONCEPTO
+                         TO TBL-COD-CONCEPTO(IDX-CONC)
+                    MOVE CON-DESCRIPCION
+                         TO TBL-DESC-CONCEPTO(IDX-CONC)
+                    MOVE CON-CENTRO-COSTO
+                         TO TBL-CENTRO-COSTO(IDX-CONC)
+                    MOVE CON-TIPO-COBRO
+                         TO TBL-TIPO-COBRO(IDX-CONC)
+                    MOVE CON-ESTADO
+                         TO TBL-ESTADO-CONCEPTO(IDX-CONC)
+                 WHEN 100
+                    MOVE "SI" TO WS-EOF-CURSOR
+                 WHEN OTHER
+                    MOVE "SI" TO WS-EOF-CURSOR
+              END-EVALUATE
            END-PERFORM.
 
            EXEC SQL
@@ -476,12 +479,20 @@
                    FROM ESTUDIANTES
                   WHERE CODIGO_ESTUDIANTE = :CON-COD-ESTUDIANTE
               END-EXEC
-              IF SQLCODE = 100 OR SQLCODE NOT = 0
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ESTUDIANTE NO ENCONTRADO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-2-EST-NO-EXISTE
-              END-IF
+              EVALUATE SQLCODE
+                 WHEN 0
+                    CONTINUE
+                 WHEN 100
+                    MOVE "NO" TO WS-REG-VALIDO
+                    MOVE "ESTUDIANTE NO ENCONTRADO"
+                         TO WS-MOTIVO-ACTUAL
+                    ADD 1 TO WS-RECH-2-EST-NO-EXISTE
+                 WHEN OTHER
+                    MOVE "NO" TO WS-REG-VALIDO
+                    MOVE "ESTUDIANTE NO ENCONTRADO"
+                         TO WS-MOTIVO-ACTUAL
+                    ADD 1 TO WS-RECH-2-EST-NO-EXISTE
+              END-EVALUATE
            END-IF.
 
       * REGLA 3
@@ -518,13 +529,25 @@
                    FROM FACULTADES
                   WHERE CODIGO = :EST-FACULTAD
               END-EXEC
-              IF SQLCODE = 100 OR SQLCODE NOT = 0
-                 OR FAC-ESTADO NOT = "A"
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "FACULTAD INACTIVA O INEXISTENTE"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-5-FACULTAD
-              END-IF
+              EVALUATE SQLCODE
+                 WHEN 0
+                    IF FAC-ESTADO NOT = "A"
+                       MOVE "NO" TO WS-REG-VALIDO
+                       MOVE "FACULTAD INACTIVA O INEXISTENTE"
+                            TO WS-MOTIVO-ACTUAL
+                       ADD 1 TO WS-RECH-5-FACULTAD
+                    END-IF
+                 WHEN 100
+                    MOVE "NO" TO WS-REG-VALIDO
+                    MOVE "FACULTAD INACTIVA O INEXISTENTE"
+                         TO WS-MOTIVO-ACTUAL
+                    ADD 1 TO WS-RECH-5-FACULTAD
+                 WHEN OTHER
+                    MOVE "NO" TO WS-REG-VALIDO
+                    MOVE "FACULTAD INACTIVA O INEXISTENTE"
+                         TO WS-MOTIVO-ACTUAL
+                    ADD 1 TO WS-RECH-5-FACULTAD
+              END-EVALUATE
            END-IF.
 
       * REGLA 6

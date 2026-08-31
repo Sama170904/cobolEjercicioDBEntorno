@@ -99,6 +99,13 @@
        01  DBPWD                       PIC X(50).
 
        01  WS-FECHA-PROCESO            PIC 9(8).
+       01  WS-FECHA-INPUT              PIC X(8).
+       01  WS-FECHA-DESGLOSE REDEFINES WS-FECHA-INPUT.
+           05 WS-PROC-ANO              PIC 9(4).
+           05 WS-PROC-MES              PIC 9(2).
+           05 WS-PROC-DIA              PIC 9(2).
+       01  WS-FECHA-VALIDA             PIC X(2) VALUE "NO".
+       01  WS-MAX-DIAS                 PIC 9(2) VALUE ZEROS.
        01  WS-FECHA-SISTEMA.
            05 WS-SIST-ANO              PIC 9(4).
            05 WS-SIST-MES              PIC 9(2).
@@ -198,8 +205,39 @@
            STRING WS-SIST-HORA ":" WS-SIST-MIN ":" WS-SIST-SEG
                   DELIMITED BY SIZE INTO WS-HORA-SYS-DISP.
 
-           DISPLAY "INGRESE FECHA DE PROCESO (AAAAMMDD): ".
-           ACCEPT WS-FECHA-PROCESO.
+           MOVE "NO" TO WS-FECHA-VALIDA.
+           PERFORM UNTIL WS-FECHA-VALIDA = "SI"
+              DISPLAY "INGRESE FECHA DE PROCESO (AAAAMMDD): "
+              ACCEPT WS-FECHA-INPUT
+              IF WS-FECHA-INPUT IS NUMERIC
+                 IF WS-PROC-ANO >= 2000 AND WS-PROC-ANO <= 2099
+                    IF WS-PROC-MES >= 1 AND WS-PROC-MES <= 12
+                       EVALUATE WS-PROC-MES
+                          WHEN 1 WHEN 3 WHEN 5 WHEN 7 WHEN 8
+                               WHEN 10 WHEN 12
+                             MOVE 31 TO WS-MAX-DIAS
+                          WHEN 4 WHEN 6 WHEN 9 WHEN 11
+                             MOVE 30 TO WS-MAX-DIAS
+                          WHEN 2
+                             MOVE 29 TO WS-MAX-DIAS
+                       END-EVALUATE
+                       IF WS-PROC-DIA >= 1 AND
+                          WS-PROC-DIA <= WS-MAX-DIAS
+                          MOVE "SI" TO WS-FECHA-VALIDA
+                          MOVE WS-FECHA-INPUT TO WS-FECHA-PROCESO
+                       ELSE
+                          DISPLAY "ERROR: DIA INVALIDO."
+                       END-IF
+                    ELSE
+                       DISPLAY "ERROR: MES INVALIDO (01-12)."
+                    END-IF
+                 ELSE
+                    DISPLAY "ERROR: ANIO INVALIDO (2000-2099)."
+                 END-IF
+              ELSE
+                 DISPLAY "ERROR: LA FECHA DEBE SER NUMERICA."
+              END-IF
+           END-PERFORM.
 
            STRING WS-FECHA-PROCESO(7:2) "/"
                   WS-FECHA-PROCESO(5:2) "/"

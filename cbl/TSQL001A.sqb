@@ -446,7 +446,10 @@
                   DELIMITED BY SIZE INTO REG-ERRORES.
            WRITE REG-ERRORES.
 
-      * Ordenar afectaciones por cuenta contable y oficina
+      * Ordenamiento interno de las afectaciones en memoria
+      * Recorro la tabla con dos indices para comparar elementos
+      * Ordeno de forma ascendente por cuenta oficina y fecha
+      * Si el elemento anterior es mayor intercambio las posiciones
        398-ORDENAR-AFECTACIONES.
            PERFORM VARYING I FROM 1 BY 1
                    UNTIL I >= WS-TOT-AFEC
@@ -465,31 +468,42 @@
               END-PERFORM
            END-PERFORM.
 
-      * Generar reporte contable paginado a 60 lineas
+      * Generacion del reporte contable principal con cortes de control
        400-GENERAR-REPORTE.
+      * Comienzo en la hoja 1 y pongo el contador de renglones en cero
            MOVE 0 TO CONT-LINEAS.
            MOVE 1 TO NUM-PAGINA.
+      * Imprimo el encabezado del banco con la fecha y pagina
            PERFORM 510-IMPRIMIR-ENCABEZADO-PAGINA.
 
+      * Limpio mi variable testigo de cuenta anterior y el acumulador
            MOVE SPACES TO WS-CTA-ANTERIOR.
            MOVE SPACES TO WS-NOM-CTA-ANT.
            MOVE 0      TO SUBTOT-CUENTA.
 
+      * Recorro todas las afectaciones guardadas en la tabla
            PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOT-AFEC
+      * Reviso si la cuenta cambio para hacer el corte de control
               IF AF-CTA-CONTABLE(I) <> WS-CTA-ANTERIOR
+      * Si ya venia una cuenta previa imprimo su subtotal
                  IF WS-CTA-ANTERIOR <> SPACES
                     PERFORM 450-IMPRIMIR-SUBTOTAL-CUENTA
                  END-IF
+      * Abro la nueva cuenta e imprimo sus cabeceras
                  PERFORM 460-INICIAR-NUEVA-CUENTA
               END-IF
+      * Imprimo el detalle del movimiento contable actual
               PERFORM 470-IMPRIMIR-LINEA-MOVIMIENTO
            END-PERFORM.
 
+      * Al terminar el ciclo imprimo la ultima cuenta que quedo pendiente
            IF WS-CTA-ANTERIOR <> SPACES
               PERFORM 450-IMPRIMIR-SUBTOTAL-CUENTA
            END-IF.
 
+      * Imprimo el subtotal acumulado de la cuenta contable
        450-IMPRIMIR-SUBTOTAL-CUENTA.
+      * Muevo el acumulador a una mascara editable con comas y decimales
            MOVE SUBTOT-CUENTA TO ED-TOTAL.
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
@@ -497,6 +511,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Escribo la linea con el total de la cuenta en el archivo
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
            STRING 'TOTAL CUENTA: ' ED-TOTAL
@@ -504,16 +519,20 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Dejo un espacio en blanco para separar del siguiente bloque
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Abro el nuevo grupo de cuenta contable
        460-INICIAR-NUEVA-CUENTA.
+      * Actualizo mi variable testigo y pongo en cero la alcancia
            MOVE AF-CTA-CONTABLE(I) TO WS-CTA-ANTERIOR.
            MOVE AF-NOM-CUENTA(I)   TO WS-NOM-CTA-ANT.
            MOVE 0                  TO SUBTOT-CUENTA.
 
+      * Imprimo el numero y nombre de la nueva cuenta
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
            STRING 'CUENTA: ' WS-CTA-ANTERIOR ' ' WS-NOM-CTA-ANT
@@ -527,6 +546,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Imprimo los titulos de columnas para los movimientos
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
            STRING 'TIPO            FECHA      HORA     CLIENTE '
@@ -541,10 +561,13 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Imprimo el detalle del movimiento contable formateado
        470-IMPRIMIR-LINEA-MOVIMIENTO.
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+      *    Muevo el valor a la mascara para que salga con comas y punto
            MOVE AF-VALOR(I) TO ED-VALOR.
            MOVE SPACES TO REG-REPORTE.
+      *    Concateno los datos con string para alinear las columnas
            STRING AF-TIPO-ENTRADA(I)(1:15) ' '
                   AF-FECHA-MOV(I)(1:10) ' '
                   AF-HORA-MOV(I)(1:8) ' '
@@ -556,8 +579,10 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      *    Sumo el valor al acumulador de la cuenta actual
            ADD AF-VALOR(I) TO SUBTOT-CUENTA.
 
+      * Imprimo el membrete del banco arriba de cada hoja
        510-IMPRIMIR-ENCABEZADO-PAGINA.
            MOVE NUM-PAGINA TO ED-PAGINA.
            MOVE SPACES TO REG-REPORTE.
@@ -575,25 +600,28 @@
 
            ADD 3 TO CONT-LINEAS.
 
-      * Verificar limite de 60 lineas por pagina segun requerimiento
+      * Control de 60 lineas por hoja pedido en el requerimiento
        550-VERIFICAR-LINEAS-PAGINA.
+      *    Si llego a 58 lineas salto para no desbordar la hoja
            IF CONT-LINEAS >= 58 THEN
               PERFORM 560-SALTO-PAGINA
            END-IF.
 
+      * Salto de pagina rellenando exactamente a 60 renglones
        560-SALTO-PAGINA.
-      *    Rellenar con lineas en blanco hasta completar la pagina 60
+      *    Escribo lineas en blanco hasta completar las 60 de la hoja
            PERFORM UNTIL CONT-LINEAS >= 60
               MOVE SPACES TO REG-REPORTE
               WRITE REG-REPORTE
               ADD 1 TO CONT-LINEAS
            END-PERFORM.
 
+      *    Reseteo contador de lineas y paso a la siguiente hoja
            MOVE 0 TO CONT-LINEAS.
            ADD 1 TO NUM-PAGINA.
            PERFORM 510-IMPRIMIR-ENCABEZADO-PAGINA.
 
-      * Resumen contable por oficina
+      * Resumen contable por oficina pedido en el ejercicio
        600-IMPRIMIR-RESUMEN-OFICINA.
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
@@ -618,7 +646,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
-      *    Ordenar por oficina y cuenta para el resumen
+      *    Reordeno la tabla en memoria por oficina y cuenta
            PERFORM VARYING I FROM 1 BY 1
                    UNTIL I >= WS-TOT-AFEC
               PERFORM VARYING J FROM I BY 1
@@ -633,6 +661,7 @@
               END-PERFORM
            END-PERFORM.
 
+      *    Limpio variables y acumuladores para el corte de oficina
            MOVE SPACES TO WS-OFI-ANTERIOR.
            MOVE SPACES TO WS-CTA-ANTERIOR.
            MOVE 0 TO SUBTOT-OFI-PART.
@@ -640,7 +669,9 @@
            MOVE 0 TO SUBTOT-CTA-PART.
            MOVE 0 TO SUBTOT-CTA-CONTRA.
 
+      *    Recorro la tabla aplicando doble corte de control
            PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOT-AFEC
+      *       Si cambia la oficina cierro cuenta y oficina previa
               IF AF-OFICINA(I) <> WS-OFI-ANTERIOR
                  IF WS-OFI-ANTERIOR <> SPACES
                     PERFORM 610-CORTE-CUENTA-OFICINA
@@ -651,11 +682,13 @@
                  MOVE 0 TO SUBTOT-OFI-CONTRA
                  PERFORM 630-INICIAR-ENCABEZADO-OFICINA
               ELSE
+      *          Si cambia solo la cuenta cierro la cuenta previa
                  IF AF-CTA-CONTABLE(I) <> WS-CTA-ANTERIOR
                     PERFORM 610-CORTE-CUENTA-OFICINA
                  END-IF
               END-IF
 
+      *       Acumulo por separado las partidas y las contrapartidas
               IF AF-TIPO-ENTRADA(I)(1:7) = 'PARTIDA'
                  ADD AF-VALOR(I) TO SUBTOT-CTA-PART
                  ADD AF-VALOR(I) TO SUBTOT-OFI-PART
@@ -665,11 +698,13 @@
               END-IF
            END-PERFORM.
 
+      *    Cierro la ultima oficina y cuenta procesadas al terminar
            IF WS-OFI-ANTERIOR <> SPACES
               PERFORM 610-CORTE-CUENTA-OFICINA
               PERFORM 620-CORTE-TOTAL-OFICINA
            END-IF.
 
+      * Imprimo el total de cada cuenta dentro de la oficina
        610-CORTE-CUENTA-OFICINA.
            IF WS-CTA-ANTERIOR <> SPACES
               COMPUTE DIF-CTA-OFI =
@@ -692,6 +727,7 @@
            MOVE 0 TO SUBTOT-CTA-PART.
            MOVE 0 TO SUBTOT-CTA-CONTRA.
 
+      * Imprimo el gran total de partidas y contrapartidas de oficina
        620-CORTE-TOTAL-OFICINA.
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
@@ -715,6 +751,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Cabecera y titulos de columnas para una nueva oficina
        630-INICIAR-ENCABEZADO-OFICINA.
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
@@ -742,8 +779,9 @@
            MOVE 0 TO SUBTOT-CTA-PART.
            MOVE 0 TO SUBTOT-CTA-CONTRA.
 
-      * Imprimir cuadre contable final y totales generales
+      * Certificacion final del balance contable y partida doble
        650-IMPRIMIR-CUADRE-FINAL.
+      *    Calculo la diferencia entre total partidas y contrapartidas
            COMPUTE DIF-TOTAL = TOT-PARTIDAS - TOT-CONTRAPARTIDAS.
 
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
@@ -787,6 +825,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      *    Si la diferencia da cero el balance es cuadrado
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE SPACES TO REG-REPORTE.
            IF DIF-TOTAL = 0
@@ -803,7 +842,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
-      *    Imprimir contadores de control solicitados en el PDF
+      *    Imprimo contadores de control de auditoria pedidos en el PDF
            PERFORM 550-VERIFICAR-LINEAS-PAGINA.
            MOVE CONT-LEIDOS TO ED-CANTIDAD.
            MOVE SPACES TO REG-REPORTE.
@@ -846,6 +885,7 @@
            WRITE REG-REPORTE.
            ADD 1 TO CONT-LINEAS.
 
+      * Cierro archivos fisicos y desconecto de la base de datos
        700-FIN-PROCESO.
            CLOSE ARCH-REPORTE.
            CLOSE ARCH-ERRORES.

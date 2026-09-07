@@ -1,249 +1,158 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. TSQL001A.
+       PROGRAM-ID. CUADRECONT.
 
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
 
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-           SELECT ARCH-ACADEMICO
-                  ASSIGN TO "../docs/CARGOS_ACADEMICO.TXT"
-                  ORGANIZATION IS LINE SEQUENTIAL.
-
-           SELECT ARCH-SERVICIOS
-                  ASSIGN TO "../docs/CARGOS_SERVICIOS.TXT"
-                  ORGANIZATION IS LINE SEQUENTIAL.
-
-           SELECT ARCH-CONSOLIDADO
-                  ASSIGN TO "../docs/MOVIMIENTOS_CONSOLIDADOS.DAT"
-                  ORGANIZATION IS LINE SEQUENTIAL.
-
-           SELECT ARCH-RECHAZOS-TMP
-                  ASSIGN TO "../docs/RECHAZOS_TEMP.DAT"
-                  ORGANIZATION IS LINE SEQUENTIAL.
-
-           SELECT ARCH-COBROS
-                  ASSIGN TO "../docs/COBROS_GENERADOS.DAT"
-                  ORGANIZATION IS LINE SEQUENTIAL.
-
+      *    Archivos fisicos de salida para reporte y errores
            SELECT ARCH-REPORTE
-                  ASSIGN TO "../docs/REPORTE_COBROS.TXT"
+                  ASSIGN TO "../docs/REPORTE_CUADRE.TXT"
+                  ORGANIZATION IS LINE SEQUENTIAL.
+
+           SELECT ARCH-ERRORES
+                  ASSIGN TO "../docs/ERRORES_CUADRE.TXT"
                   ORGANIZATION IS LINE SEQUENTIAL.
 
        DATA DIVISION.
        FILE SECTION.
+       FD  ARCH-REPORTE RECORD CONTAINS 132 CHARACTERS.
+       01  REG-REPORTE                 PIC X(132).
 
-       FD  ARCH-ACADEMICO.
-       01  REG-ACADEMICO-IN.
-           05 ACA-FECHA-CARGO          PIC 9(8).
-           05 ACA-ID-MOVIMIENTO        PIC 9(10).
-           05 ACA-COD-ESTUDIANTE       PIC 9(10).
-           05 ACA-COD-CONCEPTO         PIC X(4).
-           05 ACA-VALOR                PIC 9(7)V99.
-
-       FD  ARCH-SERVICIOS.
-       01  REG-SERVICIOS-IN.
-           05 SER-FECHA-CARGO          PIC 9(8).
-           05 SER-ID-MOVIMIENTO        PIC 9(10).
-           05 SER-COD-ESTUDIANTE       PIC 9(10).
-           05 SER-COD-CONCEPTO         PIC X(4).
-           05 SER-VALOR                PIC 9(7)V99.
-
-       FD  ARCH-CONSOLIDADO.
-       01  REG-CONSOLIDADO-IN.
-           05 CON-FECHA-CARGO          PIC 9(8).
-           05 CON-ID-MOVIMIENTO        PIC 9(10).
-           05 CON-COD-ESTUDIANTE       PIC 9(10).
-           05 CON-COD-CONCEPTO         PIC X(4).
-           05 CON-VALOR                PIC 9(7)V99.
-
-       FD  ARCH-RECHAZOS-TMP.
-       01  REG-RECHAZO-TMP.
-           05 TMP-ID-MOVIMIENTO        PIC 9(10).
-           05 TMP-FECHA-CARGO          PIC 9(8).
-           05 TMP-COD-ESTUDIANTE       PIC 9(10).
-           05 TMP-COD-CONCEPTO         PIC X(4).
-           05 TMP-VALOR                PIC 9(7)V99.
-           05 TMP-MOTIVO-RECHAZO       PIC X(35).
-
-       FD  ARCH-COBROS.
-       01  REG-COBROS-OUT              PIC X(75).
-
-       FD  ARCH-REPORTE.
-       01  REG-LINEA-REPORTE           PIC X(120).
+       FD  ARCH-ERRORES RECORD CONTAINS 132 CHARACTERS.
+       01  REG-ERRORES                 PIC X(132).
 
        WORKING-STORAGE SECTION.
 
-           EXEC SQL
-              INCLUDE ESTUDIANTES
-           END-EXEC.
+      * 1. VARIABLES HOST PARA BASE DE DATOS
+           EXEC SQL BEGIN DECLARE SECTION END-EXEC.
+           EXEC SQL INCLUDE CPYPARAM END-EXEC.
+           EXEC SQL INCLUDE CPYMOVIM END-EXEC.
+           EXEC SQL END DECLARE SECTION END-EXEC.
 
-           EXEC SQL
-              INCLUDE FACULTADES
-           END-EXEC.
-
-           EXEC SQL
-              INCLUDE CONCEPTOS-COBRO
-           END-EXEC.
-
-           EXEC SQL
-              INCLUDE SQLCA
-           END-EXEC.
-
-           COPY REG-CARGO.
-           COPY REG-COBRO-SALIDA.
-           COPY REPORTE-COBROS.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
 
        01  DATASRC                     PIC X(50).
        01  DBUSR                       PIC X(50).
        01  DBPWD                       PIC X(50).
 
-       01  WS-FECHA-PROCESO            PIC 9(8).
-       01  WS-FECHA-INPUT              PIC X(8).
-       01  WS-FECHA-DESGLOSE REDEFINES WS-FECHA-INPUT.
-           05 WS-PROC-ANO              PIC 9(4).
-           05 WS-PROC-MES              PIC 9(2).
-           05 WS-PROC-DIA              PIC 9(2).
-       01  WS-FECHA-VALIDA             PIC X(2) VALUE "NO".
-       01  WS-MAX-DIAS                 PIC 9(2) VALUE ZEROS.
-       01  WS-FECHA-SISTEMA.
-           05 WS-SIST-ANO              PIC 9(4).
-           05 WS-SIST-MES              PIC 9(2).
-           05 WS-SIST-DIA              PIC 9(2).
-       01  WS-HORA-SISTEMA.
-           05 WS-SIST-HORA             PIC 9(2).
-           05 WS-SIST-MIN              PIC 9(2).
-           05 WS-SIST-SEG              PIC 9(2).
-
-       01  WS-FECHA-SYS-DISP           PIC X(10).
-       01  WS-FECHA-PROC-DISP          PIC X(10).
-       01  WS-HORA-SYS-DISP            PIC X(8).
-
-       01  WS-EOF-ACADEMICO            PIC X(2) VALUE "NO".
-       01  WS-EOF-SERVICIOS            PIC X(2) VALUE "NO".
-       01  WS-EOF-CONSOLIDADO          PIC X(2) VALUE "NO".
-       01  WS-EOF-TMP                  PIC X(2) VALUE "NO".
-       01  WS-EOF-CURSOR               PIC X(2) VALUE "NO".
-       01  WS-REG-VALIDO               PIC X(2) VALUE "SI".
-       01  WS-CONCEPTO-HALLADO         PIC X(2) VALUE "NO".
-       01  WS-ARCHIVOS-ABIERTOS        PIC X(2) VALUE "NO".
-
-       01  WS-MOTIVO-ACTUAL            PIC X(35) VALUE SPACES.
-       01  WS-TEMP-CENTRO-COSTO        PIC 9(8) VALUE ZEROS.
-       01  WS-TEMP-TIPO-COBRO          PIC X(1) VALUE SPACE.
-       01  WS-TEMP-ESTADO-CONC         PIC X(1) VALUE SPACE.
-       01  WS-LIMITE-MATRICULA         PIC 9(7)V99 VALUE ZEROS.
-       01  WS-DIAS-ANTIGUEDAD          PIC S9(8) VALUE ZEROS.
-
-       01  WS-TOT-ACA-LEIDOS           PIC 9(6) VALUE ZEROS.
-       01  WS-TOT-SER-LEIDOS           PIC 9(6) VALUE ZEROS.
-       01  WS-TOT-CON-LEIDOS           PIC 9(6) VALUE ZEROS.
-       01  WS-TOT-EXITOSOS             PIC 9(6) VALUE ZEROS.
-       01  WS-TOT-RECHAZADOS           PIC 9(6) VALUE ZEROS.
-       01  WS-MONTO-TOTAL-EXITOSOS     PIC 9(12)V99 VALUE ZEROS.
-       01  WS-MONTO-TOTAL-RECHAZADOS   PIC 9(12)V99 VALUE ZEROS.
-
-       01  WS-RECH-1-FECHA             PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-2-EST-NO-EXISTE     PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-3-EST-NO-ACTIVO     PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-4-ANTIGUEDAD        PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-5-FACULTAD          PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-6-CONC-NO-EXISTE    PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-7-CONC-INACTIVO     PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-8-VALOR-INVALIDO    PIC 9(6) VALUE ZEROS.
-       01  WS-RECH-9-LIMITE-EXCEDIDO   PIC 9(6) VALUE ZEROS.
-
-       01  WS-TABLA-MOVIMIENTOS.
-           05 WS-TOTAL-MOVIMIENTOS     PIC 9(4) VALUE ZEROS.
-           05 WS-REG-MOV               OCCURS 500 TIMES
-              INDEXED BY IDX-MOV.
-              10 MOV-FECHA-CARGO       PIC 9(8).
-              10 MOV-ID-MOVIMIENTO     PIC 9(10).
-              10 MOV-COD-ESTUDIANTE    PIC 9(10).
-              10 MOV-COD-CONCEPTO      PIC X(4).
-              10 MOV-VALOR             PIC 9(7)V99.
-
-       01  WS-SORT-VARS.
-           05 I                        PIC 9(4) VALUE ZEROS.
-           05 J                        PIC 9(4) VALUE ZEROS.
-           05 WS-TEMP-MOV.
-              10 T-FECHA-CARGO         PIC 9(8).
-              10 T-ID-MOVIMIENTO       PIC 9(10).
-              10 T-COD-ESTUDIANTE      PIC 9(10).
-              10 T-COD-CONCEPTO        PIC X(4).
-              10 T-VALOR               PIC 9(7)V99.
+      * 2. DECLARACION DE CURSORES SQL
+           EXEC SQL
+             DECLARE CUR_MOVIMIENTOS CURSOR FOR
+             SELECT FECHA_MOV, HORA_MOV, COD_CLIENTE, COD_MOTIVO,
+                    VALOR, OFICINA, CUENTA_CLIENTE, DOCUMENTO
+               FROM TABLA_MOVIMIENTOS
+              ORDER BY ID_MOV ASC
+           END-EXEC.
 
            EXEC SQL
-              DECLARE CUR_CONCEPTOS CURSOR FOR
-                 SELECT CODIGO_CONCEPTO, DESCRIPCION, CENTRO_COSTO,
-                        TIPO_COBRO, ESTADO
-                   FROM CONCEPTOS_COBRO
-                  ORDER BY CODIGO_CONCEPTO ASC
+             DECLARE CUR_PARAMETROS CURSOR FOR
+             SELECT COD_MOTIVO, TIPO_ENTRADA, CUENTA_CONTABLE,
+                    ID_CUENTA, NOMBRE_CUENTA, OFICINA_AFECTACION
+               FROM TABLA_PARAMETRIZACIONES
            END-EXEC.
+
+      * 3. ARREGLO EN MEMORIA PARA PARAMETRIZACIONES
+       01  MEMORIA-PARAMETRIZACIONES.
+           05 TB-TOTAL-PARAM           PIC 9(04) VALUE ZEROS.
+           05 TB-PARAMETROS OCCURS 100 TIMES INDEXED BY IDX-PAR.
+              10 TB-MOTIVO             PIC X(02).
+              10 TB-TIPO-ENTRADA       PIC X(15).
+              10 TB-CTA-CONTABLE       PIC X(12).
+              10 TB-ID-CUENTA          PIC X(04).
+              10 TB-NOM-CUENTA         PIC X(30).
+              10 TB-OFICINA            PIC X(03).
+
+      * 4. ARREGLO EN MEMORIA PARA AFECTACIONES CONTABLES
+       01  MEMORIA-AFECTACIONES.
+           05 WS-TOT-AFEC              PIC 9(04) VALUE ZEROS.
+           05 TB-AFEC OCCURS 500 TIMES INDEXED BY IDX-AFEC.
+              10 AF-CTA-CONTABLE       PIC X(12).
+              10 AF-NOM-CUENTA         PIC X(30).
+              10 AF-OFICINA            PIC X(03).
+              10 AF-TIPO-ENTRADA       PIC X(15).
+              10 AF-FECHA-MOV          PIC X(10).
+              10 AF-HORA-MOV           PIC X(08).
+              10 AF-CLIENTE            PIC X(06).
+              10 AF-MOTIVO             PIC X(02).
+              10 AF-CTA-CLIENTE        PIC X(10).
+              10 AF-DOCUMENTO          PIC X(06).
+              10 AF-VALOR              PIC 9(13)V99.
+
+      * Variables para el algoritmo de ordenamiento interno
+       01  VARIABLES-SORT.
+           05 I                        PIC 9(04) VALUE ZEROS.
+           05 J                        PIC 9(04) VALUE ZEROS.
+           05 REG-SWAP.
+              10 SWP-CTA-CONTABLE      PIC X(12).
+              10 SWP-NOM-CUENTA        PIC X(30).
+              10 SWP-OFICINA           PIC X(03).
+              10 SWP-TIPO-ENTRADA      PIC X(15).
+              10 SWP-FECHA-MOV         PIC X(10).
+              10 SWP-HORA-MOV          PIC X(08).
+              10 SWP-CLIENTE           PIC X(06).
+              10 SWP-MOTIVO            PIC X(02).
+              10 SWP-CTA-CLIENTE       PIC X(10).
+              10 SWP-DOCUMENTO         PIC X(06).
+              10 SWP-VALOR             PIC 9(13)V99.
+
+      * 5. BANDERAS Y ACUMULADORES DE NEGOCIO
+       01  VARIABLES-CONTROL.
+           05 SW-FIN-PARAM             PIC X(01) VALUE 'N'.
+           05 SW-FIN-MOV               PIC X(01) VALUE 'N'.
+           05 SW-ENCONTRO-PART         PIC X(01) VALUE 'N'.
+           05 SW-ENCONTRO-CONTRA       PIC X(01) VALUE 'N'.
+           05 WS-INDICE-PART           PIC 9(04) VALUE ZEROS.
+           05 WS-INDICE-CONTRA         PIC 9(04) VALUE ZEROS.
+
+       01  ACUMULADORES-TOTALES.
+           05 TOT-PARTIDAS             PIC 9(15)V99 VALUE ZEROS.
+           05 TOT-CONTRAPARTIDAS       PIC 9(15)V99 VALUE ZEROS.
+           05 DIF-TOTAL                PIC S9(15)V99 VALUE ZEROS.
+           05 CONT-LEIDOS              PIC 9(06) VALUE ZEROS.
+           05 CONT-CONTABILIZADOS      PIC 9(06) VALUE ZEROS.
+           05 CONT-RECHAZADOS          PIC 9(06) VALUE ZEROS.
+           05 CONT-SIN-PARAMETRO       PIC 9(06) VALUE ZEROS.
+
+      * Variables para control de corte y paginacion a 60 lineas
+       01  CONTROL-REPORTE.
+           05 WS-CTA-ANTERIOR          PIC X(12) VALUE SPACES.
+           05 WS-NOM-CTA-ANT           PIC X(30) VALUE SPACES.
+           05 WS-OFI-ANTERIOR          PIC X(03) VALUE SPACES.
+           05 SUBTOT-CUENTA            PIC 9(13)V99 VALUE ZEROS.
+           05 SUBTOT-OFI-PART          PIC 9(13)V99 VALUE ZEROS.
+           05 SUBTOT-OFI-CONTRA        PIC 9(13)V99 VALUE ZEROS.
+           05 SUBTOT-CTA-PART          PIC 9(13)V99 VALUE ZEROS.
+           05 SUBTOT-CTA-CONTRA        PIC 9(13)V99 VALUE ZEROS.
+           05 DIF-OFICINA              PIC S9(13)V99 VALUE ZEROS.
+           05 DIF-CTA-OFI              PIC S9(13)V99 VALUE ZEROS.
+           05 CONT-LINEAS              PIC 9(03) VALUE ZEROS.
+           05 NUM-PAGINA               PIC 9(04) VALUE 1.
+           05 FECHA-REPORTE-DISP       PIC X(10) VALUE "03/09/2026".
+
+      * Variables de edicion visual para numeros
+       01  VARIABLES-EDICION.
+           05 ED-VALOR                 PIC ZZ,ZZZ,ZZZ,ZZ9.99.
+           05 ED-TOTAL                 PIC ZZZ,ZZZ,ZZZ,ZZ9.99.
+           05 ED-CANTIDAD              PIC ZZZ,ZZ9.
+           05 ED-PAGINA                PIC ZZZ9.
 
        PROCEDURE DIVISION.
 
-       000-PRINCIPAL.
-           PERFORM 100-INICIALIZACION.
-           PERFORM 200-CARGAR-CONCEPTOS.
-           PERFORM 300-CONSOLIDAR-ARCHIVOS.
-           PERFORM 400-ABRIR-ARCHIVOS.
-           PERFORM 500-PROCESAR-MOVIMIENTOS.
-           PERFORM 600-REPORTAR-RECHAZOS.
-           PERFORM 700-REPORTAR-RESUMEN.
-           PERFORM 800-FINALIZACION.
+       000-PRINCIPAL-SECTION.
+           PERFORM 050-CONNECT.
+           PERFORM 100-INICIO-PROCESO.
+           PERFORM 200-CARGAR-PARAMETROS.
+           PERFORM 300-PROCESAR-MOVIMIENTOS.
+           PERFORM 398-ORDENAR-AFECTACIONES.
+           PERFORM 400-GENERAR-REPORTE.
+           PERFORM 600-IMPRIMIR-RESUMEN-OFICINA.
+           PERFORM 650-IMPRIMIR-CUADRE-FINAL.
+           PERFORM 700-FIN-PROCESO.
            STOP RUN.
 
-      * 100-INICIALIZACION
-       100-INICIALIZACION.
-           ACCEPT WS-FECHA-SISTEMA FROM DATE YYYYMMDD.
-           ACCEPT WS-HORA-SISTEMA FROM TIME.
-
-           STRING WS-SIST-DIA "/" WS-SIST-MES "/" WS-SIST-ANO
-                  DELIMITED BY SIZE INTO WS-FECHA-SYS-DISP.
-
-           STRING WS-SIST-HORA ":" WS-SIST-MIN ":" WS-SIST-SEG
-                  DELIMITED BY SIZE INTO WS-HORA-SYS-DISP.
-
-           MOVE "NO" TO WS-FECHA-VALIDA.
-           PERFORM UNTIL WS-FECHA-VALIDA = "SI"
-              DISPLAY "INGRESE FECHA DE PROCESO (AAAAMMDD): "
-              ACCEPT WS-FECHA-INPUT
-              IF WS-FECHA-INPUT IS NUMERIC
-                 IF WS-PROC-ANO >= 2000 AND WS-PROC-ANO <= 2099
-                    IF WS-PROC-MES >= 1 AND WS-PROC-MES <= 12
-                       EVALUATE WS-PROC-MES
-                          WHEN 1 WHEN 3 WHEN 5 WHEN 7 WHEN 8
-                               WHEN 10 WHEN 12
-                             MOVE 31 TO WS-MAX-DIAS
-                          WHEN 4 WHEN 6 WHEN 9 WHEN 11
-                             MOVE 30 TO WS-MAX-DIAS
-                          WHEN 2
-                             MOVE 29 TO WS-MAX-DIAS
-                       END-EVALUATE
-                       IF WS-PROC-DIA >= 1 AND
-                          WS-PROC-DIA <= WS-MAX-DIAS
-                          MOVE "SI" TO WS-FECHA-VALIDA
-                          MOVE WS-FECHA-INPUT TO WS-FECHA-PROCESO
-                       ELSE
-                          DISPLAY "ERROR: DIA INVALIDO."
-                       END-IF
-                    ELSE
-                       DISPLAY "ERROR: MES INVALIDO (01-12)."
-                    END-IF
-                 ELSE
-                    DISPLAY "ERROR: ANIO INVALIDO (2000-2099)."
-                 END-IF
-              ELSE
-                 DISPLAY "ERROR: LA FECHA DEBE SER NUMERICA."
-              END-IF
-           END-PERFORM.
-
-           STRING WS-FECHA-PROCESO(7:2) "/"
-                  WS-FECHA-PROCESO(5:2) "/"
-                  WS-FECHA-PROCESO(1:4)
-                  DELIMITED BY SIZE INTO WS-FECHA-PROC-DISP.
-
+       050-CONNECT.
            ACCEPT DATASRC FROM ENVIRONMENT 'DB1SRC'.
            ACCEPT DBUSR   FROM ENVIRONMENT 'DB1USER'.
            ACCEPT DBPWD   FROM ENVIRONMENT 'DB1PASS'.
@@ -252,544 +161,697 @@
               CONNECT TO :DATASRC USER :DBUSR USING :DBPWD
            END-EXEC.
 
-           IF SQLCODE NOT = 0
-              DISPLAY "ERROR CONEXION BD: " SQLCODE
-              PERFORM 800-FINALIZACION
+           IF SQLCODE <> 0 THEN
+              DISPLAY "ERROR CONECTANDO A BASE DE DATOS SQLCODE: "
+                      SQLCODE
               STOP RUN
            END-IF.
 
-      * 200-CARGAR-CONCEPTOS
-       200-CARGAR-CONCEPTOS.
-           MOVE ALL HIGH-VALUES TO WS-TABLA-CONCEPTOS-MEM.
-           MOVE 0 TO WS-TOTAL-CONCEPTOS-MEM.
-           MOVE "NO" TO WS-EOF-CURSOR.
+       100-INICIO-PROCESO.
+           OPEN OUTPUT ARCH-REPORTE.
+           OPEN OUTPUT ARCH-ERRORES.
+           MOVE 0 TO CONT-LINEAS.
+           MOVE 1 TO NUM-PAGINA.
 
+       200-CARGAR-PARAMETROS.
            EXEC SQL
-              BEGIN WORK
+               BEGIN WORK
            END-EXEC.
 
            EXEC SQL
-              OPEN CUR_CONCEPTOS
+               OPEN CUR_PARAMETROS
            END-EXEC.
 
-           IF SQLCODE NOT = 0
-              DISPLAY "ERROR AL ABRIR CURSOR. SQLCODE: " SQLCODE
-              PERFORM 800-FINALIZACION
+           IF SQLCODE <> 0 THEN
+              DISPLAY "ERROR ABRIENDO CURSOR PARAMETROS SQLCODE: "
+                      SQLCODE
               STOP RUN
            END-IF.
 
-           PERFORM UNTIL WS-EOF-CURSOR = "SI"
-                          OR WS-TOTAL-CONCEPTOS-MEM >= 50
-              EXEC SQL
-                 FETCH CUR_CONCEPTOS
-                  INTO :CON-CODIGO-CONCEPTO,
-                       :CON-DESCRIPCION,
-                       :CON-CENTRO-COSTO,
-                       :CON-TIPO-COBRO,
-                       :CON-ESTADO
-              END-EXEC
-                    EVALUATE SQLCODE
-                 WHEN 0
-                    ADD 1 TO WS-TOTAL-CONCEPTOS-MEM
-                    MOVE WS-TOTAL-CONCEPTOS-MEM TO IDX-CONC
-                    MOVE CON-CODIGO-CONCEPTO
-                         TO TBL-COD-CONCEPTO(IDX-CONC)
-                    MOVE CON-DESCRIPCION
-                         TO TBL-DESC-CONCEPTO(IDX-CONC)
-                    MOVE CON-CENTRO-COSTO
-                         TO TBL-CENTRO-COSTO(IDX-CONC)
-                    MOVE CON-TIPO-COBRO
-                         TO TBL-TIPO-COBRO(IDX-CONC)
-                    MOVE CON-ESTADO
-                         TO TBL-ESTADO-CONCEPTO(IDX-CONC)
-                 WHEN 100
-                    MOVE "SI" TO WS-EOF-CURSOR
-                 WHEN OTHER
-                    MOVE "SI" TO WS-EOF-CURSOR
-              END-EVALUATE
-           END-PERFORM.
+           MOVE 'N' TO SW-FIN-PARAM.
+           MOVE 0   TO TB-TOTAL-PARAM.
+           SET IDX-PAR TO 1.
+
+           PERFORM 250-FETCH-PARAMETROS
+             UNTIL SW-FIN-PARAM = 'S'.
 
            EXEC SQL
-              CLOSE CUR_CONCEPTOS
+               CLOSE CUR_PARAMETROS
            END-EXEC.
 
            EXEC SQL
-              COMMIT WORK
+               COMMIT WORK
            END-EXEC.
 
-      * 300-CONSOLIDAR-ARCHIVOS
-       300-CONSOLIDAR-ARCHIVOS.
-           MOVE 0 TO WS-TOTAL-MOVIMIENTOS.
-           PERFORM 310-LEER-ACADEMICO.
-           PERFORM 320-LEER-SERVICIOS.
-           PERFORM 330-ORDENAR-MOVIMIENTOS.
-           PERFORM 340-ESCRIBIR-CONSOLIDADOS.
+       250-FETCH-PARAMETROS.
+           EXEC SQL
+               FETCH CUR_PARAMETROS
+                INTO :D-PAR-MOTIVO,
+                     :D-PAR-TIPO-ENTRADA,
+                     :D-PAR-CTA-CONTABLE,
+                     :D-PAR-ID-CUENTA,
+                     :D-PAR-NOM-CUENTA,
+                     :D-PAR-OFICINA
+           END-EXEC.
 
-      * 310-LEER-ACADEMICO
-       310-LEER-ACADEMICO.
-           OPEN INPUT ARCH-ACADEMICO.
-           MOVE "NO" TO WS-EOF-ACADEMICO.
-           PERFORM UNTIL WS-EOF-ACADEMICO = "SI"
-              READ ARCH-ACADEMICO
-                 AT END
-                    MOVE "SI" TO WS-EOF-ACADEMICO
-                 NOT AT END
-                    ADD 1 TO WS-TOT-ACA-LEIDOS
-                    ADD 1 TO WS-TOTAL-MOVIMIENTOS
-                    MOVE WS-TOTAL-MOVIMIENTOS TO IDX-MOV
-                    MOVE ACA-FECHA-CARGO
-                         TO MOV-FECHA-CARGO(IDX-MOV)
-                    MOVE ACA-ID-MOVIMIENTO
-                         TO MOV-ID-MOVIMIENTO(IDX-MOV)
-                    MOVE ACA-COD-ESTUDIANTE
-                         TO MOV-COD-ESTUDIANTE(IDX-MOV)
-                    MOVE ACA-COD-CONCEPTO
-                         TO MOV-COD-CONCEPTO(IDX-MOV)
-                    MOVE ACA-VALOR
-                         TO MOV-VALOR(IDX-MOV)
-              END-READ
-           END-PERFORM.
-           CLOSE ARCH-ACADEMICO.
+           EVALUATE SQLCODE
+              WHEN 0
+                 ADD 1 TO TB-TOTAL-PARAM
+                 SET IDX-PAR TO TB-TOTAL-PARAM
+                 MOVE D-PAR-MOTIVO       TO TB-MOTIVO(IDX-PAR)
+                 MOVE D-PAR-TIPO-ENTRADA TO TB-TIPO-ENTRADA(IDX-PAR)
+                 MOVE D-PAR-CTA-CONTABLE TO TB-CTA-CONTABLE(IDX-PAR)
+                 MOVE D-PAR-ID-CUENTA    TO TB-ID-CUENTA(IDX-PAR)
+                 MOVE D-PAR-NOM-CUENTA   TO TB-NOM-CUENTA(IDX-PAR)
+                 MOVE D-PAR-OFICINA      TO TB-OFICINA(IDX-PAR)
+              WHEN 100
+                 MOVE 'S' TO SW-FIN-PARAM
+              WHEN 1403
+                 MOVE 'S' TO SW-FIN-PARAM
+              WHEN OTHER
+                 DISPLAY "ERROR LEYENDO PARAMETROS SQLCODE: " SQLCODE
+                 STOP RUN
+           END-EVALUATE.
 
-      * 320-LEER-SERVICIOS
-       320-LEER-SERVICIOS.
-           OPEN INPUT ARCH-SERVICIOS.
-           MOVE "NO" TO WS-EOF-SERVICIOS.
-           PERFORM UNTIL WS-EOF-SERVICIOS = "SI"
-              READ ARCH-SERVICIOS
-                 AT END
-                    MOVE "SI" TO WS-EOF-SERVICIOS
-                 NOT AT END
-                    ADD 1 TO WS-TOT-SER-LEIDOS
-                    ADD 1 TO WS-TOTAL-MOVIMIENTOS
-                    MOVE WS-TOTAL-MOVIMIENTOS TO IDX-MOV
-                    MOVE SER-FECHA-CARGO
-                         TO MOV-FECHA-CARGO(IDX-MOV)
-                    MOVE SER-ID-MOVIMIENTO
-                         TO MOV-ID-MOVIMIENTO(IDX-MOV)
-                    MOVE SER-COD-ESTUDIANTE
-                         TO MOV-COD-ESTUDIANTE(IDX-MOV)
-                    MOVE SER-COD-CONCEPTO
-                         TO MOV-COD-CONCEPTO(IDX-MOV)
-                    MOVE SER-VALOR
-                         TO MOV-VALOR(IDX-MOV)
-              END-READ
-           END-PERFORM.
-           CLOSE ARCH-SERVICIOS.
+       300-PROCESAR-MOVIMIENTOS.
+           EXEC SQL
+               BEGIN WORK
+           END-EXEC.
 
-      * 330-ORDENAR-MOVIMIENTOS
-       330-ORDENAR-MOVIMIENTOS.
+           EXEC SQL
+               OPEN CUR_MOVIMIENTOS
+           END-EXEC.
+
+           IF SQLCODE <> 0 THEN
+              DISPLAY "ERROR ABRIENDO CURSOR MOVIMIENTOS SQLCODE: "
+                      SQLCODE
+              STOP RUN
+           END-IF.
+
+           MOVE 'N' TO SW-FIN-MOV.
+           MOVE 0   TO WS-TOT-AFEC.
+
+           PERFORM 350-FETCH-MOVIMIENTOS
+             UNTIL SW-FIN-MOV = 'S'.
+
+           EXEC SQL
+               CLOSE CUR_MOVIMIENTOS
+           END-EXEC.
+
+           EXEC SQL
+               COMMIT WORK
+           END-EXEC.
+
+       350-FETCH-MOVIMIENTOS.
+           EXEC SQL
+               FETCH CUR_MOVIMIENTOS
+                INTO :D-MOV-FECHA,
+                     :D-MOV-HORA,
+                     :D-MOV-CLIENTE,
+                     :D-MOV-MOTIVO,
+                     :D-MOV-VALOR,
+                     :D-MOV-OFICINA,
+                     :D-MOV-CTA-CLIENTE,
+                     :D-MOV-DOCUMENTO
+           END-EXEC.
+
+           EVALUATE SQLCODE
+              WHEN 0
+                 ADD 1 TO CONT-LEIDOS
+                 PERFORM 360-VALIDAR-Y-BUSCAR
+              WHEN 100
+                 MOVE 'S' TO SW-FIN-MOV
+              WHEN 1403
+                 MOVE 'S' TO SW-FIN-MOV
+              WHEN OTHER
+                 DISPLAY "ERROR LEYENDO MOVIMIENTOS SQLCODE: " SQLCODE
+                 STOP RUN
+           END-EVALUATE.
+
+       360-VALIDAR-Y-BUSCAR.
+      *    Validacion 1 Valor debe ser mayor a cero
+           IF D-MOV-VALOR <= 0
+               ADD 1 TO CONT-RECHAZADOS
+               PERFORM 390-GRABAR-ERROR-VALOR
+           ELSE
+      *        Validacion 2 Oficina debe tener contenido valido
+               IF D-MOV-OFICINA = SPACES OR D-MOV-OFICINA = ZEROS
+                   ADD 1 TO CONT-RECHAZADOS
+                   PERFORM 392-GRABAR-ERROR-OFICINA
+               ELSE
+      *            Preparar busqueda de partida y contrapartida
+                   MOVE 'N' TO SW-ENCONTRO-PART
+                   MOVE 'N' TO SW-ENCONTRO-CONTRA
+                   MOVE 0   TO WS-INDICE-PART
+                   MOVE 0   TO WS-INDICE-CONTRA
+
+      *            Recorrer memoria de parametros buscando por motivo
+                   PERFORM VARYING I FROM 1 BY 1
+                           UNTIL I > TB-TOTAL-PARAM
+                      IF TB-MOTIVO(I) = D-MOV-MOTIVO
+                         IF TB-TIPO-ENTRADA(I) = 'PARTIDA' OR
+                            TB-TIPO-ENTRADA(I) = 'PARTIDA        '
+                            MOVE 'S' TO SW-ENCONTRO-PART
+                            MOVE I   TO WS-INDICE-PART
+                         END-IF
+                         IF TB-TIPO-ENTRADA(I) = 'CONTRAPARTIDA' OR
+                            TB-TIPO-ENTRADA(I) = 'CONTRAPARTIDA  '
+                            MOVE 'S' TO SW-ENCONTRO-CONTRA
+                            MOVE I   TO WS-INDICE-CONTRA
+                         END-IF
+                      END-IF
+                   END-PERFORM
+
+      *            Evaluar si se encontraron ambas afectaciones
+                   IF SW-ENCONTRO-PART = 'N' AND
+                      SW-ENCONTRO-CONTRA = 'N'
+                       ADD 1 TO CONT-SIN-PARAMETRO
+                       ADD 1 TO CONT-RECHAZADOS
+                       PERFORM 395-GRABAR-ERROR-SIN-PARAM
+                   ELSE
+                       IF SW-ENCONTRO-PART = 'N'
+                           ADD 1 TO CONT-SIN-PARAMETRO
+                           ADD 1 TO CONT-RECHAZADOS
+                           PERFORM 396-GRABAR-ERROR-SIN-PART
+                       ELSE
+                           IF SW-ENCONTRO-CONTRA = 'N'
+                               ADD 1 TO CONT-SIN-PARAMETRO
+                               ADD 1 TO CONT-RECHAZADOS
+                               PERFORM 397-GRABAR-ERROR-SIN-CONTRA
+                           ELSE
+      *                        Ambas existen y se generan en la lista
+                               ADD 1 TO CONT-CONTABILIZADOS
+                               PERFORM 370-GENERAR-PARTIDA
+                               PERFORM 380-GENERAR-CONTRAPARTIDA
+                           END-IF
+                       END-IF
+                   END-IF
+               END-IF
+           END-IF.
+
+       370-GENERAR-PARTIDA.
+           ADD 1 TO WS-TOT-AFEC.
+           SET IDX-AFEC TO WS-TOT-AFEC.
+           MOVE WS-INDICE-PART TO IDX-PAR.
+
+           MOVE TB-CTA-CONTABLE(IDX-PAR) TO AF-CTA-CONTABLE(IDX-AFEC).
+           MOVE TB-NOM-CUENTA(IDX-PAR)   TO AF-NOM-CUENTA(IDX-AFEC).
+           MOVE D-MOV-OFICINA            TO AF-OFICINA(IDX-AFEC).
+           MOVE 'PARTIDA'                TO AF-TIPO-ENTRADA(IDX-AFEC).
+           MOVE D-MOV-FECHA              TO AF-FECHA-MOV(IDX-AFEC).
+           MOVE D-MOV-HORA               TO AF-HORA-MOV(IDX-AFEC).
+           MOVE D-MOV-CLIENTE            TO AF-CLIENTE(IDX-AFEC).
+           MOVE D-MOV-MOTIVO             TO AF-MOTIVO(IDX-AFEC).
+           MOVE D-MOV-CTA-CLIENTE        TO AF-CTA-CLIENTE(IDX-AFEC).
+           MOVE D-MOV-DOCUMENTO          TO AF-DOCUMENTO(IDX-AFEC).
+           MOVE D-MOV-VALOR              TO AF-VALOR(IDX-AFEC).
+
+           ADD D-MOV-VALOR TO TOT-PARTIDAS.
+
+       380-GENERAR-CONTRAPARTIDA.
+           ADD 1 TO WS-TOT-AFEC.
+           SET IDX-AFEC TO WS-TOT-AFEC.
+           MOVE WS-INDICE-CONTRA TO IDX-PAR.
+
+           MOVE TB-CTA-CONTABLE(IDX-PAR) TO AF-CTA-CONTABLE(IDX-AFEC).
+           MOVE TB-NOM-CUENTA(IDX-PAR)   TO AF-NOM-CUENTA(IDX-AFEC).
+           MOVE D-MOV-OFICINA            TO AF-OFICINA(IDX-AFEC).
+           MOVE 'CONTRAPARTIDA'          TO AF-TIPO-ENTRADA(IDX-AFEC).
+           MOVE D-MOV-FECHA              TO AF-FECHA-MOV(IDX-AFEC).
+           MOVE D-MOV-HORA               TO AF-HORA-MOV(IDX-AFEC).
+           MOVE D-MOV-CLIENTE            TO AF-CLIENTE(IDX-AFEC).
+           MOVE D-MOV-MOTIVO             TO AF-MOTIVO(IDX-AFEC).
+           MOVE D-MOV-CTA-CLIENTE        TO AF-CTA-CLIENTE(IDX-AFEC).
+           MOVE D-MOV-DOCUMENTO          TO AF-DOCUMENTO(IDX-AFEC).
+           MOVE D-MOV-VALOR              TO AF-VALOR(IDX-AFEC).
+
+           ADD D-MOV-VALOR TO TOT-CONTRAPARTIDAS.
+
+       390-GRABAR-ERROR-VALOR.
+           MOVE SPACES TO REG-ERRORES.
+           MOVE D-MOV-VALOR TO ED-VALOR.
+           STRING 'VALOR INVALIDO | FECHA: ' D-MOV-FECHA
+                  ' ' D-MOV-HORA
+                  ' | CLIENTE: ' D-MOV-CLIENTE
+                  ' | MOTIVO: ' D-MOV-MOTIVO
+                  ' | OFICINA: ' D-MOV-OFICINA
+                  ' | VALOR: ' ED-VALOR
+                  DELIMITED BY SIZE INTO REG-ERRORES.
+           WRITE REG-ERRORES.
+
+       392-GRABAR-ERROR-OFICINA.
+           MOVE SPACES TO REG-ERRORES.
+           MOVE D-MOV-VALOR TO ED-VALOR.
+           STRING 'OFICINA INVALIDA | FECHA: ' D-MOV-FECHA
+                  ' ' D-MOV-HORA
+                  ' | CLIENTE: ' D-MOV-CLIENTE
+                  ' | MOTIVO: ' D-MOV-MOTIVO
+                  ' | VALOR: ' ED-VALOR
+                  DELIMITED BY SIZE INTO REG-ERRORES.
+           WRITE REG-ERRORES.
+
+       395-GRABAR-ERROR-SIN-PARAM.
+           MOVE SPACES TO REG-ERRORES.
+           MOVE D-MOV-VALOR TO ED-VALOR.
+           STRING 'MOTIVO NO PARAMETRIZADO | FECHA: ' D-MOV-FECHA
+                  ' ' D-MOV-HORA
+                  ' | CLIENTE: ' D-MOV-CLIENTE
+                  ' | MOTIVO: ' D-MOV-MOTIVO
+                  ' | OFICINA: ' D-MOV-OFICINA
+                  ' | VALOR: ' ED-VALOR
+                  DELIMITED BY SIZE INTO REG-ERRORES.
+           WRITE REG-ERRORES.
+
+       396-GRABAR-ERROR-SIN-PART.
+           MOVE SPACES TO REG-ERRORES.
+           MOVE D-MOV-VALOR TO ED-VALOR.
+           STRING 'PARTIDA NO ENCONTRADA | FECHA: ' D-MOV-FECHA
+                  ' ' D-MOV-HORA
+                  ' | CLIENTE: ' D-MOV-CLIENTE
+                  ' | MOTIVO: ' D-MOV-MOTIVO
+                  ' | OFICINA: ' D-MOV-OFICINA
+                  ' | VALOR: ' ED-VALOR
+                  DELIMITED BY SIZE INTO REG-ERRORES.
+           WRITE REG-ERRORES.
+
+       397-GRABAR-ERROR-SIN-CONTRA.
+           MOVE SPACES TO REG-ERRORES.
+           MOVE D-MOV-VALOR TO ED-VALOR.
+           STRING 'CONTRAPARTIDA NO ENCONTRADA | FECHA: ' D-MOV-FECHA
+                  ' ' D-MOV-HORA
+                  ' | CLIENTE: ' D-MOV-CLIENTE
+                  ' | MOTIVO: ' D-MOV-MOTIVO
+                  ' | OFICINA: ' D-MOV-OFICINA
+                  ' | VALOR: ' ED-VALOR
+                  DELIMITED BY SIZE INTO REG-ERRORES.
+           WRITE REG-ERRORES.
+
+      * Ordenar afectaciones por cuenta contable y oficina
+       398-ORDENAR-AFECTACIONES.
            PERFORM VARYING I FROM 1 BY 1
-                   UNTIL I >= WS-TOTAL-MOVIMIENTOS
+                   UNTIL I >= WS-TOT-AFEC
               PERFORM VARYING J FROM I BY 1
-                      UNTIL J > WS-TOTAL-MOVIMIENTOS
-                 IF MOV-COD-ESTUDIANTE(I) > MOV-COD-ESTUDIANTE(J)
-                    OR (MOV-COD-ESTUDIANTE(I) = MOV-COD-ESTUDIANTE(J)
-                        AND MOV-COD-CONCEPTO(I) > MOV-COD-CONCEPTO(J))
-                    OR (MOV-COD-ESTUDIANTE(I) = MOV-COD-ESTUDIANTE(J)
-                        AND MOV-COD-CONCEPTO(I) = MOV-COD-CONCEPTO(J)
-                        AND MOV-FECHA-CARGO(I) > MOV-FECHA-CARGO(J))
-                    MOVE WS-REG-MOV(I) TO WS-TEMP-MOV
-                    MOVE WS-REG-MOV(J) TO WS-REG-MOV(I)
-                    MOVE WS-TEMP-MOV   TO WS-REG-MOV(J)
+                      UNTIL J > WS-TOT-AFEC
+                 IF AF-CTA-CONTABLE(I) > AF-CTA-CONTABLE(J)
+                    OR (AF-CTA-CONTABLE(I) = AF-CTA-CONTABLE(J)
+                        AND AF-OFICINA(I) > AF-OFICINA(J))
+                    OR (AF-CTA-CONTABLE(I) = AF-CTA-CONTABLE(J)
+                        AND AF-OFICINA(I) = AF-OFICINA(J)
+                        AND AF-FECHA-MOV(I) > AF-FECHA-MOV(J))
+                    MOVE TB-AFEC(I) TO REG-SWAP
+                    MOVE TB-AFEC(J) TO TB-AFEC(I)
+                    MOVE REG-SWAP   TO TB-AFEC(J)
                  END-IF
               END-PERFORM
            END-PERFORM.
 
-      * 340-ESCRIBIR-CONSOLIDADOS
-       340-ESCRIBIR-CONSOLIDADOS.
-           OPEN OUTPUT ARCH-CONSOLIDADO.
-           PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOTAL-MOVIMIENTOS
-              MOVE MOV-FECHA-CARGO(I)    TO CON-FECHA-CARGO
-              MOVE MOV-ID-MOVIMIENTO(I)  TO CON-ID-MOVIMIENTO
-              MOVE MOV-COD-ESTUDIANTE(I) TO CON-COD-ESTUDIANTE
-              MOVE MOV-COD-CONCEPTO(I)   TO CON-COD-CONCEPTO
-              MOVE MOV-VALOR(I)          TO CON-VALOR
-              WRITE REG-CONSOLIDADO-IN
-           END-PERFORM.
-           CLOSE ARCH-CONSOLIDADO.
+      * Generar reporte contable paginado a 60 lineas
+       400-GENERAR-REPORTE.
+           MOVE 0 TO CONT-LINEAS.
+           MOVE 1 TO NUM-PAGINA.
+           PERFORM 510-IMPRIMIR-ENCABEZADO-PAGINA.
 
-      * 400-ABRIR-ARCHIVOS
-       400-ABRIR-ARCHIVOS.
-           OPEN INPUT ARCH-CONSOLIDADO.
-           OPEN OUTPUT ARCH-COBROS.
-           OPEN OUTPUT ARCH-RECHAZOS-TMP.
-           OPEN OUTPUT ARCH-REPORTE.
-           MOVE "SI" TO WS-ARCHIVOS-ABIERTOS.
+           MOVE SPACES TO WS-CTA-ANTERIOR.
+           MOVE SPACES TO WS-NOM-CTA-ANT.
+           MOVE 0      TO SUBTOT-CUENTA.
 
-           MOVE WS-FECHA-SYS-DISP  TO REP-GEN-FECHA.
-           MOVE WS-HORA-SYS-DISP   TO REP-GEN-HORA.
-           MOVE WS-FECHA-PROC-DISP TO REP-PROC-FECHA.
-
-           WRITE REG-LINEA-REPORTE FROM REP-CAB-TITULO.
-           WRITE REG-LINEA-REPORTE FROM REP-CAB-FECHAS.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-DOBLE.
-           WRITE REG-LINEA-REPORTE FROM REP-TITULO-SECCION-1.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-           WRITE REG-LINEA-REPORTE FROM REP-COL-EXITOSOS.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-      * 500-PROCESAR-MOVIMIENTOS
-       500-PROCESAR-MOVIMIENTOS.
-           MOVE "NO" TO WS-EOF-CONSOLIDADO.
-           PERFORM UNTIL WS-EOF-CONSOLIDADO = "SI"
-              READ ARCH-CONSOLIDADO
-                 AT END
-                    MOVE "SI" TO WS-EOF-CONSOLIDADO
-                 NOT AT END
-                    ADD 1 TO WS-TOT-CON-LEIDOS
-                    PERFORM 510-EVALUAR-REGISTRO
-              END-READ
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOT-AFEC
+              IF AF-CTA-CONTABLE(I) <> WS-CTA-ANTERIOR
+                 IF WS-CTA-ANTERIOR <> SPACES
+                    PERFORM 450-IMPRIMIR-SUBTOTAL-CUENTA
+                 END-IF
+                 PERFORM 460-INICIAR-NUEVA-CUENTA
+              END-IF
+              PERFORM 470-IMPRIMIR-LINEA-MOVIMIENTO
            END-PERFORM.
 
-      * 510-EVALUAR-REGISTRO
-       510-EVALUAR-REGISTRO.
-           PERFORM 520-VALIDAR-REGLAS.
-           IF WS-REG-VALIDO = "SI"
-              PERFORM 530-GENERAR-COBRO
+           IF WS-CTA-ANTERIOR <> SPACES
+              PERFORM 450-IMPRIMIR-SUBTOTAL-CUENTA
+           END-IF.
+
+       450-IMPRIMIR-SUBTOTAL-CUENTA.
+           MOVE SUBTOT-CUENTA TO ED-TOTAL.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '-' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'TOTAL CUENTA: ' ED-TOTAL
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+       460-INICIAR-NUEVA-CUENTA.
+           MOVE AF-CTA-CONTABLE(I) TO WS-CTA-ANTERIOR.
+           MOVE AF-NOM-CUENTA(I)   TO WS-NOM-CTA-ANT.
+           MOVE 0                  TO SUBTOT-CUENTA.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'CUENTA: ' WS-CTA-ANTERIOR ' ' WS-NOM-CTA-ANT
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '-' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'TIPO            FECHA      HORA     CLIENTE '
+                  'MOTIVO OFICINA       VALOR'
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '-' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+       470-IMPRIMIR-LINEA-MOVIMIENTO.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE AF-VALOR(I) TO ED-VALOR.
+           MOVE SPACES TO REG-REPORTE.
+           STRING AF-TIPO-ENTRADA(I)(1:15) ' '
+                  AF-FECHA-MOV(I)(1:10) ' '
+                  AF-HORA-MOV(I)(1:8) ' '
+                  AF-CLIENTE(I)(1:6) '  '
+                  AF-MOTIVO(I)(1:2) '     '
+                  AF-OFICINA(I)(1:3) ' '
+                  ED-VALOR
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           ADD AF-VALOR(I) TO SUBTOT-CUENTA.
+
+       510-IMPRIMIR-ENCABEZADO-PAGINA.
+           MOVE NUM-PAGINA TO ED-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE 'CUADRE CONTABLE - MOVIMIENTOS' TO REG-REPORTE.
+           WRITE REG-REPORTE.
+
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'FECHA: ' FECHA-REPORTE-DISP '        PAG: '
+                  ED-PAGINA
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+
+           MOVE ALL '-' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+
+           ADD 3 TO CONT-LINEAS.
+
+      * Verificar limite de 60 lineas por pagina segun requerimiento
+       550-VERIFICAR-LINEAS-PAGINA.
+           IF CONT-LINEAS >= 58 THEN
+              PERFORM 560-SALTO-PAGINA
+           END-IF.
+
+       560-SALTO-PAGINA.
+      *    Rellenar con lineas en blanco hasta completar la pagina 60
+           PERFORM UNTIL CONT-LINEAS >= 60
+              MOVE SPACES TO REG-REPORTE
+              WRITE REG-REPORTE
+              ADD 1 TO CONT-LINEAS
+           END-PERFORM.
+
+           MOVE 0 TO CONT-LINEAS.
+           ADD 1 TO NUM-PAGINA.
+           PERFORM 510-IMPRIMIR-ENCABEZADO-PAGINA.
+
+      * Resumen contable por oficina
+       600-IMPRIMIR-RESUMEN-OFICINA.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:76).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE 'RESUMEN CONTABLE POR OFICINA' TO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:76).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+      *    Ordenar por oficina y cuenta para el resumen
+           PERFORM VARYING I FROM 1 BY 1
+                   UNTIL I >= WS-TOT-AFEC
+              PERFORM VARYING J FROM I BY 1
+                      UNTIL J > WS-TOT-AFEC
+                 IF AF-OFICINA(I) > AF-OFICINA(J)
+                    OR (AF-OFICINA(I) = AF-OFICINA(J)
+                        AND AF-CTA-CONTABLE(I) > AF-CTA-CONTABLE(J))
+                    MOVE TB-AFEC(I) TO REG-SWAP
+                    MOVE TB-AFEC(J) TO TB-AFEC(I)
+                    MOVE REG-SWAP   TO TB-AFEC(J)
+                 END-IF
+              END-PERFORM
+           END-PERFORM.
+
+           MOVE SPACES TO WS-OFI-ANTERIOR.
+           MOVE SPACES TO WS-CTA-ANTERIOR.
+           MOVE 0 TO SUBTOT-OFI-PART.
+           MOVE 0 TO SUBTOT-OFI-CONTRA.
+           MOVE 0 TO SUBTOT-CTA-PART.
+           MOVE 0 TO SUBTOT-CTA-CONTRA.
+
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > WS-TOT-AFEC
+              IF AF-OFICINA(I) <> WS-OFI-ANTERIOR
+                 IF WS-OFI-ANTERIOR <> SPACES
+                    PERFORM 610-CORTE-CUENTA-OFICINA
+                    PERFORM 620-CORTE-TOTAL-OFICINA
+                 END-IF
+                 MOVE AF-OFICINA(I) TO WS-OFI-ANTERIOR
+                 MOVE 0 TO SUBTOT-OFI-PART
+                 MOVE 0 TO SUBTOT-OFI-CONTRA
+                 PERFORM 630-INICIAR-ENCABEZADO-OFICINA
+              ELSE
+                 IF AF-CTA-CONTABLE(I) <> WS-CTA-ANTERIOR
+                    PERFORM 610-CORTE-CUENTA-OFICINA
+                 END-IF
+              END-IF
+
+              IF AF-TIPO-ENTRADA(I)(1:7) = 'PARTIDA'
+                 ADD AF-VALOR(I) TO SUBTOT-CTA-PART
+                 ADD AF-VALOR(I) TO SUBTOT-OFI-PART
+              ELSE
+                 ADD AF-VALOR(I) TO SUBTOT-CTA-CONTRA
+                 ADD AF-VALOR(I) TO SUBTOT-OFI-CONTRA
+              END-IF
+           END-PERFORM.
+
+           IF WS-OFI-ANTERIOR <> SPACES
+              PERFORM 610-CORTE-CUENTA-OFICINA
+              PERFORM 620-CORTE-TOTAL-OFICINA
+           END-IF.
+
+       610-CORTE-CUENTA-OFICINA.
+           IF WS-CTA-ANTERIOR <> SPACES
+              COMPUTE DIF-CTA-OFI =
+                 SUBTOT-CTA-PART - SUBTOT-CTA-CONTRA
+              PERFORM 550-VERIFICAR-LINEAS-PAGINA
+              MOVE SUBTOT-CTA-PART   TO ED-VALOR
+              MOVE SUBTOT-CTA-CONTRA TO ED-TOTAL
+              MOVE SPACES TO REG-REPORTE
+              STRING WS-OFI-ANTERIOR '     '
+                     WS-CTA-ANTERIOR ' '
+                     WS-NOM-CTA-ANT(1:20) ' '
+                     ED-VALOR ' '
+                     ED-TOTAL
+                     DELIMITED BY SIZE INTO REG-REPORTE
+              WRITE REG-REPORTE
+              ADD 1 TO CONT-LINEAS
+           END-IF.
+           MOVE AF-CTA-CONTABLE(I) TO WS-CTA-ANTERIOR.
+           MOVE AF-NOM-CUENTA(I)   TO WS-NOM-CTA-ANT.
+           MOVE 0 TO SUBTOT-CTA-PART.
+           MOVE 0 TO SUBTOT-CTA-CONTRA.
+
+       620-CORTE-TOTAL-OFICINA.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '-' TO REG-REPORTE(1:76).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SUBTOT-OFI-PART   TO ED-VALOR.
+           MOVE SUBTOT-OFI-CONTRA TO ED-TOTAL.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'TOTAL OFICINA ' WS-OFI-ANTERIOR
+                  '                              '
+                  ED-VALOR ' ' ED-TOTAL
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+       630-INICIAR-ENCABEZADO-OFICINA.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'OFICINA: ' WS-OFI-ANTERIOR
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'OFICINA CUENTA       NOMBRE CUENTA        '
+                  'PARTIDA          CONTRAPARTIDA'
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '-' TO REG-REPORTE(1:76).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           MOVE AF-CTA-CONTABLE(I) TO WS-CTA-ANTERIOR.
+           MOVE AF-NOM-CUENTA(I)   TO WS-NOM-CTA-ANT.
+           MOVE 0 TO SUBTOT-CTA-PART.
+           MOVE 0 TO SUBTOT-CTA-CONTRA.
+
+      * Imprimir cuadre contable final y totales generales
+       650-IMPRIMIR-CUADRE-FINAL.
+           COMPUTE DIF-TOTAL = TOT-PARTIDAS - TOT-CONTRAPARTIDAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE ' TOTAL GENERAL' TO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE TOT-PARTIDAS TO ED-TOTAL.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'TOTAL PARTIDAS        : ' ED-TOTAL
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE TOT-CONTRAPARTIDAS TO ED-TOTAL.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'TOTAL CONTRAPARTIDAS  : ' ED-TOTAL
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE DIF-TOTAL TO ED-TOTAL.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'DIFERENCIA            : ' ED-TOTAL
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
+
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           IF DIF-TOTAL = 0
+              MOVE 'ESTADO DEL CUADRE     : CUADRADO' TO REG-REPORTE
            ELSE
-              PERFORM 540-REGISTRAR-RECHAZO
+              MOVE 'ESTADO DEL CUADRE     : DESCUADRADO' TO REG-REPORTE
            END-IF.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * 520-VALIDAR-REGLAS
-       520-VALIDAR-REGLAS.
-           MOVE "SI" TO WS-REG-VALIDO.
-           MOVE SPACES TO WS-MOTIVO-ACTUAL.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 1
-           IF CON-FECHA-CARGO NOT = WS-FECHA-PROCESO
-              MOVE "NO" TO WS-REG-VALIDO
-              MOVE "FECHA NO CORRESPONDE AL PROCESO"
-                   TO WS-MOTIVO-ACTUAL
-              ADD 1 TO WS-RECH-1-FECHA
-           END-IF.
+      *    Imprimir contadores de control solicitados en el PDF
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE CONT-LEIDOS TO ED-CANTIDAD.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'CANTIDAD MOVIMIENTOS LEIDOS              : '
+                  ED-CANTIDAD
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 2
-           IF WS-REG-VALIDO = "SI"
-              INITIALIZE DC-ESTUDIANTES
-              EXEC SQL
-                 SELECT CODIGO_ESTUDIANTE, NOMBRE, FACULTAD, ESTADO,
-                        FECHA_INGRESO, VALOR_MATRICULA
-                   INTO :EST-CODIGO-ESTUDIANTE,
-                        :EST-NOMBRE,
-                        :EST-FACULTAD,
-                        :EST-ESTADO,
-                        :EST-FECHA-INGRESO,
-                        :EST-VALOR-MATRICULA
-                   FROM ESTUDIANTES
-                  WHERE CODIGO_ESTUDIANTE = :CON-COD-ESTUDIANTE
-              END-EXEC
-              EVALUATE SQLCODE
-                 WHEN 0
-                    CONTINUE
-                 WHEN 100
-                    MOVE "NO" TO WS-REG-VALIDO
-                    MOVE "ESTUDIANTE NO ENCONTRADO"
-                         TO WS-MOTIVO-ACTUAL
-                    ADD 1 TO WS-RECH-2-EST-NO-EXISTE
-                 WHEN OTHER
-                    MOVE "NO" TO WS-REG-VALIDO
-                    MOVE "ESTUDIANTE NO ENCONTRADO"
-                         TO WS-MOTIVO-ACTUAL
-                    ADD 1 TO WS-RECH-2-EST-NO-EXISTE
-              END-EVALUATE
-           END-IF.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE CONT-CONTABILIZADOS TO ED-CANTIDAD.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'CANTIDAD MOVIMIENTOS CONTABILIZADOS      : '
+                  ED-CANTIDAD
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 3
-           IF WS-REG-VALIDO = "SI"
-              IF EST-ESTADO NOT = "A"
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ESTUDIANTE NO ACTIVO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-3-EST-NO-ACTIVO
-              END-IF
-           END-IF.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE CONT-RECHAZADOS TO ED-CANTIDAD.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'CANTIDAD MOVIMIENTOS RECHAZADOS          : '
+                  ED-CANTIDAD
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 4
-           IF WS-REG-VALIDO = "SI"
-              COMPUTE WS-DIAS-ANTIGUEDAD =
-                 FUNCTION INTEGER-OF-DATE(WS-FECHA-PROCESO) -
-                 FUNCTION INTEGER-OF-DATE(EST-FECHA-INGRESO)
-              IF WS-DIAS-ANTIGUEDAD < 180
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "ANTIGUEDAD INSUFICIENTE"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-4-ANTIGUEDAD
-              END-IF
-           END-IF.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE CONT-SIN-PARAMETRO TO ED-CANTIDAD.
+           MOVE SPACES TO REG-REPORTE.
+           STRING 'CANTIDAD MOVIMIENTOS SIN PARAMETRIZACION : '
+                  ED-CANTIDAD
+                  DELIMITED BY SIZE INTO REG-REPORTE.
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 5
-           IF WS-REG-VALIDO = "SI"
-              INITIALIZE DC-FACULTADES
-              EXEC SQL
-                 SELECT CODIGO, NOMBRE, ESTADO
-                   INTO :FAC-CODIGO,
-                        :FAC-NOMBRE,
-                        :FAC-ESTADO
-                   FROM FACULTADES
-                  WHERE CODIGO = :EST-FACULTAD
-              END-EXEC
-              EVALUATE SQLCODE
-                 WHEN 0
-                    IF FAC-ESTADO NOT = "A"
-                       MOVE "NO" TO WS-REG-VALIDO
-                       MOVE "FACULTAD INACTIVA O INEXISTENTE"
-                            TO WS-MOTIVO-ACTUAL
-                       ADD 1 TO WS-RECH-5-FACULTAD
-                    END-IF
-                 WHEN 100
-                    MOVE "NO" TO WS-REG-VALIDO
-                    MOVE "FACULTAD INACTIVA O INEXISTENTE"
-                         TO WS-MOTIVO-ACTUAL
-                    ADD 1 TO WS-RECH-5-FACULTAD
-                 WHEN OTHER
-                    MOVE "NO" TO WS-REG-VALIDO
-                    MOVE "FACULTAD INACTIVA O INEXISTENTE"
-                         TO WS-MOTIVO-ACTUAL
-                    ADD 1 TO WS-RECH-5-FACULTAD
-              END-EVALUATE
-           END-IF.
+           PERFORM 550-VERIFICAR-LINEAS-PAGINA.
+           MOVE SPACES TO REG-REPORTE.
+           MOVE ALL '=' TO REG-REPORTE(1:70).
+           WRITE REG-REPORTE.
+           ADD 1 TO CONT-LINEAS.
 
-      * REGLA 6
-           IF WS-REG-VALIDO = "SI"
-              MOVE "NO" TO WS-CONCEPTO-HALLADO
-              SEARCH ALL WS-ENTRADA-CONCEPTO
-                 AT END
-                    MOVE "NO" TO WS-CONCEPTO-HALLADO
-                 WHEN TBL-COD-CONCEPTO(IDX-CONC) = CON-COD-CONCEPTO
-                    MOVE "SI" TO WS-CONCEPTO-HALLADO
-                    MOVE TBL-CENTRO-COSTO(IDX-CONC)
-                         TO WS-TEMP-CENTRO-COSTO
-                    MOVE TBL-TIPO-COBRO(IDX-CONC)
-                         TO WS-TEMP-TIPO-COBRO
-                    MOVE TBL-ESTADO-CONCEPTO(IDX-CONC)
-                         TO WS-TEMP-ESTADO-CONC
-              END-SEARCH
-              IF WS-CONCEPTO-HALLADO = "NO"
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "CONCEPTO NO ENCONTRADO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-6-CONC-NO-EXISTE
-              END-IF
-           END-IF.
-
-      * REGLA 7
-           IF WS-REG-VALIDO = "SI"
-              IF WS-TEMP-ESTADO-CONC NOT = "A"
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "CONCEPTO INACTIVO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-7-CONC-INACTIVO
-              END-IF
-           END-IF.
-
-      * REGLA 8
-           IF WS-REG-VALIDO = "SI"
-              IF CON-VALOR <= 0
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "VALOR INVALIDO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-8-VALOR-INVALIDO
-              END-IF
-           END-IF.
-
-      * REGLA 9
-           IF WS-REG-VALIDO = "SI"
-              COMPUTE WS-LIMITE-MATRICULA =
-                 EST-VALOR-MATRICULA * 0.50
-              IF CON-VALOR > WS-LIMITE-MATRICULA
-                 MOVE "NO" TO WS-REG-VALIDO
-                 MOVE "VALOR SUPERA LIMITE PERMITIDO"
-                      TO WS-MOTIVO-ACTUAL
-                 ADD 1 TO WS-RECH-9-LIMITE-EXCEDIDO
-              END-IF
-           END-IF.
-
-      * 530-GENERAR-COBRO
-       530-GENERAR-COBRO.
-           ADD 1 TO WS-TOT-EXITOSOS.
-           ADD CON-VALOR TO WS-MONTO-TOTAL-EXITOSOS.
-
-           MOVE WS-FECHA-PROCESO       TO SAL-FECHA-COBRO.
-           MOVE CON-COD-ESTUDIANTE     TO SAL-CODIGO-ESTUDIANTE.
-           MOVE EST-FACULTAD           TO SAL-CODIGO-FACULTAD.
-           MOVE CON-COD-CONCEPTO       TO SAL-CODIGO-CONCEPTO.
-           MOVE WS-TEMP-CENTRO-COSTO   TO SAL-CENTRO-COSTO.
-           MOVE WS-TEMP-TIPO-COBRO     TO SAL-TIPO-COBRO.
-           MOVE CON-VALOR              TO SAL-VALOR.
-
-           MOVE SPACES TO SAL-IDENTIFICADOR.
-           STRING "COB-" WS-FECHA-PROCESO "-" CON-COD-ESTUDIANTE(3:8)
-                  "-" CON-ID-MOVIMIENTO(3:8)
-                  DELIMITED BY SIZE INTO SAL-IDENTIFICADOR.
-
-           WRITE REG-COBROS-OUT FROM REG-COBRO-SALIDA.
-
-           MOVE WS-FECHA-PROCESO       TO REP-EXIT-FECHA.
-           MOVE CON-COD-ESTUDIANTE     TO REP-EXIT-ESTUDIANTE.
-           MOVE EST-FACULTAD           TO REP-EXIT-FACULTAD.
-           MOVE CON-COD-CONCEPTO       TO REP-EXIT-CONCEPTO.
-           MOVE WS-TEMP-CENTRO-COSTO   TO REP-EXIT-C-COSTO.
-           MOVE WS-TEMP-TIPO-COBRO     TO REP-EXIT-TIPO.
-           MOVE CON-VALOR              TO REP-EXIT-VALOR.
-           MOVE SAL-IDENTIFICADOR      TO REP-EXIT-ID.
-
-           WRITE REG-LINEA-REPORTE FROM REP-DETALLE-EXITOSO.
-
-      * 540-REGISTRAR-RECHAZO
-       540-REGISTRAR-RECHAZO.
-           ADD 1 TO WS-TOT-RECHAZADOS.
-           ADD CON-VALOR TO WS-MONTO-TOTAL-RECHAZADOS.
-
-           MOVE CON-ID-MOVIMIENTO      TO TMP-ID-MOVIMIENTO.
-           MOVE CON-FECHA-CARGO        TO TMP-FECHA-CARGO.
-           MOVE CON-COD-ESTUDIANTE     TO TMP-COD-ESTUDIANTE.
-           MOVE CON-COD-CONCEPTO       TO TMP-COD-CONCEPTO.
-           MOVE CON-VALOR              TO TMP-VALOR.
-           MOVE WS-MOTIVO-ACTUAL       TO TMP-MOTIVO-RECHAZO.
-
-           WRITE REG-RECHAZO-TMP.
-
-      * 600-REPORTAR-RECHAZOS
-       600-REPORTAR-RECHAZOS.
-           CLOSE ARCH-RECHAZOS-TMP.
-           OPEN INPUT ARCH-RECHAZOS-TMP.
-
-           MOVE SPACES TO REG-LINEA-REPORTE.
-           WRITE REG-LINEA-REPORTE.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-DOBLE.
-           WRITE REG-LINEA-REPORTE FROM REP-TITULO-SECCION-2.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-           WRITE REG-LINEA-REPORTE FROM REP-COL-RECHAZADOS.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-           MOVE "NO" TO WS-EOF-TMP.
-           PERFORM UNTIL WS-EOF-TMP = "SI"
-              READ ARCH-RECHAZOS-TMP
-                 AT END
-                    MOVE "SI" TO WS-EOF-TMP
-                 NOT AT END
-                    MOVE TMP-ID-MOVIMIENTO  TO REP-RECH-ID-MOV
-                    MOVE TMP-FECHA-CARGO    TO REP-RECH-FECHA
-                    MOVE TMP-COD-ESTUDIANTE TO REP-RECH-ESTUDIANTE
-                    MOVE TMP-COD-CONCEPTO   TO REP-RECH-CONCEPTO
-                    MOVE TMP-VALOR          TO REP-RECH-VALOR
-                    MOVE TMP-MOTIVO-RECHAZO TO REP-RECH-MOTIVO
-                    WRITE REG-LINEA-REPORTE FROM REP-DETALLE-RECHAZO
-              END-READ
-           END-PERFORM.
-
-           CLOSE ARCH-RECHAZOS-TMP.
-
-      * 700-REPORTAR-RESUMEN
-       700-REPORTAR-RESUMEN.
-           MOVE SPACES TO REG-LINEA-REPORTE.
-           WRITE REG-LINEA-REPORTE.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-DOBLE.
-           WRITE REG-LINEA-REPORTE FROM REP-TITULO-SECCION-3.
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-           MOVE "TOTAL REGISTROS LEIDOS PLATAFORMA ACADEMICA"
-                TO REP-TOT-DESC.
-           MOVE WS-TOT-ACA-LEIDOS TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "TOTAL REGISTROS LEIDOS SERVICIOS ESTUDIANTILES"
-                TO REP-TOT-DESC.
-           MOVE WS-TOT-SER-LEIDOS TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "TOTAL REGISTROS MOVIMIENTOS CONSOLIDADOS"
-                TO REP-TOT-DESC.
-           MOVE WS-TOT-CON-LEIDOS TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-           MOVE "TOTAL COBROS GENERADOS EXITOSAMENTE"
-                TO REP-TOT-DESC.
-           MOVE WS-TOT-EXITOSOS TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "TOTAL REGISTROS DE CARGO RECHAZADOS"
-                TO REP-TOT-DESC.
-           MOVE WS-TOT-RECHAZADOS TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-           MOVE "MONTO TOTAL DE COBROS GENERADOS"
-                TO REP-MON-DESC.
-           MOVE WS-MONTO-TOTAL-EXITOSOS TO REP-MON-VALOR.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-MON.
-
-           MOVE "MONTO TOTAL DE CARGOS RECHAZADOS"
-                TO REP-MON-DESC.
-           MOVE WS-MONTO-TOTAL-RECHAZADOS TO REP-MON-VALOR.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-MON.
-
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-SIMPLE.
-
-           MOVE "DESGLOSE POR MOTIVO DE RECHAZO:" TO REG-LINEA-REPORTE.
-           WRITE REG-LINEA-REPORTE.
-
-           MOVE "  - 1. FECHA NO CORRESPONDE AL PROCESO"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-1-FECHA TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 2. ESTUDIANTE NO ENCONTRADO"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-2-EST-NO-EXISTE TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 3. ESTUDIANTE NO ACTIVO"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-3-EST-NO-ACTIVO TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 4. ANTIGUEDAD INSUFICIENTE (< 180 DIAS)"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-4-ANTIGUEDAD TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 5. FACULTAD INACTIVA O INEXISTENTE"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-5-FACULTAD TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 6. CONCEPTO NO ENCONTRADO EN PARAMETRIA"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-6-CONC-NO-EXISTE TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 7. CONCEPTO INACTIVO"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-7-CONC-INACTIVO TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 8. VALOR INVALIDO (<= 0)"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-8-VALOR-INVALIDO TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           MOVE "  - 9. VALOR SUPERA LIMITE (50% MATRICULA)"
-                TO REP-TOT-DESC.
-           MOVE WS-RECH-9-LIMITE-EXCEDIDO TO REP-TOT-CANT.
-           WRITE REG-LINEA-REPORTE FROM REP-LINEA-TOTAL-NUM.
-
-           WRITE REG-LINEA-REPORTE FROM REP-SEPARADOR-DOBLE.
-
-      * 800-FINALIZACION
-       800-FINALIZACION.
-           IF WS-ARCHIVOS-ABIERTOS = "SI"
-              CLOSE ARCH-CONSOLIDADO
-              CLOSE ARCH-COBROS
-              CLOSE ARCH-REPORTE
-           END-IF.
+       700-FIN-PROCESO.
+           CLOSE ARCH-REPORTE.
+           CLOSE ARCH-ERRORES.
 
            EXEC SQL
               DISCONNECT ALL
            END-EXEC.
 
-           DISPLAY "PROCESO FINALIZADO CON EXITO.".
+           DISPLAY 'PROCESO DE CUADRE CONTABLE FINALIZADO CON EXITO.'.
